@@ -8,10 +8,16 @@ namespace TiltBrush
     public class MarkovPenDrawingPanel : BasePanel
     {
         private const float k_RaycastMaxDistance = 100.0f;
+        private const float k_MinDirectionIndicatorLength = 0.001f;
+        private const float k_MinDirectionIndicatorLengthSquared =
+            k_MinDirectionIndicatorLength * k_MinDirectionIndicatorLength;
 
         private static MarkovPenDrawingPanel s_Instance;
         private static bool s_IsOpen;
 
+        [SerializeField] private LineRenderer m_DirectionIndicator;
+        [SerializeField, Min(0.0f)] private float m_DirectionIndicatorPanelOffset = 0.03f;
+        [SerializeField, Min(0.0f)] private float m_DirectionIndicatorControllerOffset = 0.02f;
         [Header("Markov Panel Colliders")]
         [SerializeField]
         private Collider m_DrawingCollider;
@@ -47,11 +53,54 @@ namespace TiltBrush
 
             s_IsOpen = true;
 
-            MarkovPenSketchMemoryScript.BeginMarkovStrokeCapture();
             ApplyPanelScale();
             MarkovPenDrawingFreepaint.OnPanelOpened();
         }
+        public void UpdateDirectionIndicator(Ray ray)
+        {
+            if (m_DirectionIndicator == null)
+            {
+                return;
+            }
 
+            if (ray.direction.sqrMagnitude < k_MinDirectionIndicatorLengthSquared ||
+                !TryGetClosestPanelPoint(ray, out Vector3 panelHitPoint))
+            {
+                SetDirectionIndicatorActive(false);
+                return;
+            }
+
+            float controllerOffset = Mathf.Max(0.0f, m_DirectionIndicatorControllerOffset);
+            float panelOffset = Mathf.Max(0.0f, m_DirectionIndicatorPanelOffset);
+
+            float hitDistance = Vector3.Distance(ray.origin, panelHitPoint);
+            float lineLength = hitDistance - controllerOffset - panelOffset;
+
+            if (lineLength <= k_MinDirectionIndicatorLength)
+            {
+                SetDirectionIndicatorActive(false);
+                return;
+            }
+
+            Vector3 normalizedDirection = ray.direction.normalized;
+            Vector3 startPoint = ray.origin + normalizedDirection * controllerOffset;
+            Vector3 endPoint = startPoint + normalizedDirection * lineLength;
+
+            m_DirectionIndicator.positionCount = 2;
+            m_DirectionIndicator.useWorldSpace = true;
+            m_DirectionIndicator.SetPosition(0, startPoint);
+            m_DirectionIndicator.SetPosition(1, endPoint);
+
+            SetDirectionIndicatorActive(true);
+        }
+
+        private void SetDirectionIndicatorActive(bool isActive)
+        {
+            if (m_DirectionIndicator != null)
+            {
+                m_DirectionIndicator.enabled = isActive;
+            }
+        }
         /// @brief Deactivate the panel and resets the Markov drawing tool state
         /// Creates a new Markov pen from the active point lists if both curves contain points.
         protected override void OnDisablePanel()

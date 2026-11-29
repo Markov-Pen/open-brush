@@ -12,7 +12,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
+using UnityEngine.Localization.SmartFormat.Utilities;
 
 namespace TiltBrush
 {
@@ -23,10 +27,14 @@ namespace TiltBrush
     {
         private const float k_MinDirectionSqrMagnitude = 0.001f;
 
-        private bool m_Was2DPanelOpen;
+        [Header("Drawing Tools")]
+        [SerializeField] private RadioButton m_BasePathButton;
+        [SerializeField] private RadioButton m_StyleCurveButton;
+        [SerializeField] private BaseTool.ToolType m_BasePathTool;
+        [SerializeField] private BaseTool.ToolType m_StyleCurveTool;
+
 
         [Header("2D Tool and Panel")]
-        [SerializeField] private BaseTool.ToolType m_2DTool;
         [SerializeField] private BasePanel.PanelType m_2DPanelType;
 
         [Header("2D Panel Spawn")]
@@ -36,6 +44,10 @@ namespace TiltBrush
         [SerializeField] private bool m_UseHeadRotationForPanel = true;
         [SerializeField] private Vector3 m_PanelRotationOffsetEulers = Vector3.zero;
 
+
+        private MarkovPenBasePathTool m_BasePathToolInstance;
+        private MarkovPenStyleCurveTool m_StyleCurveToolInstance;
+        private BaseTool.ToolType m_PreviousTool;
         /// <summary>
         /// Initializes the popup and activates the 2D Markov Pen mode.
         /// </summary>
@@ -49,11 +61,33 @@ namespace TiltBrush
         {
             base.Init(rParent, sText);
 
-            m_Was2DPanelOpen =
-                PanelManager.m_Instance != null &&
-                PanelManager.m_Instance.IsPanelOpen(m_2DPanelType);
+            m_BasePathToolInstance =
+                SketchSurfacePanel.m_Instance
+                    .GetComponentInChildren<MarkovPenBasePathTool>(true);
 
-            ActivateTwoDimensionalTool();
+            m_StyleCurveToolInstance =
+                SketchSurfacePanel.m_Instance
+                    .GetComponentInChildren<MarkovPenStyleCurveTool>(true);
+
+            m_PreviousTool =
+                SketchSurfacePanel.m_Instance.GetCurrentToolType();
+
+            if (PanelManager.m_Instance == null ||
+                SketchControlsScript.m_Instance == null)
+            {
+                return;
+            }
+
+            if (!PanelManager.m_Instance.IsPanelOpen(m_2DPanelType))
+            {
+                SketchControlsScript.m_Instance.OpenPanelOfType(
+                    m_2DPanelType,
+                    GetLongPressPanelSpawnTransform());
+            }
+            m_BasePathButton.IsToggledOn = true;
+            m_StyleCurveButton.IsToggledOn = false;
+
+            ActivateTool(m_BasePathTool);
         }
 
         /// <summary>
@@ -69,64 +103,45 @@ namespace TiltBrush
                 return;
             }
 
-            bool isPanelOpen =
-                PanelManager.m_Instance.IsPanelOpen(m_2DPanelType);
+        }
 
-            if (m_Was2DPanelOpen && !isPanelOpen)
-            {
-                RequestClose(true);
-            }
 
-            m_Was2DPanelOpen = isPanelOpen;
+
+
+        /// <summary>
+        /// Activates the Markov pen base path tool.
+        /// </summary>
+        public void BasePathButton()
+        {
+            ActivateTool(m_BasePathTool);
         }
 
         /// <summary>
-        /// Activates the 2D Markov Pen tool and opens its
-        /// drawing panel if it is not already open.
+        /// Activates the Markov pen style curve tool.
         /// </summary>
-        public void ActivateTwoDimensionalTool()
+        public void StyleCurveButton()
+        {
+            ActivateTool(m_StyleCurveTool);
+        }
+
+        /// <summary>
+        /// Activates the specified Markov pen path tool.
+        /// </summary>
+        private void ActivateTool(BaseTool.ToolType toolType)
         {
             SketchSurfacePanel sketchSurfacePanel =
                 SketchSurfacePanel.m_Instance;
 
-            if (sketchSurfacePanel == null ||
-                PanelManager.m_Instance == null ||
-                SketchControlsScript.m_Instance == null)
+            if (sketchSurfacePanel == null)
             {
-                Debug.LogError(
-                    "MarkovPen2DPopUpWindow: Required instance is null.");
                 return;
             }
 
-            sketchSurfacePanel.EnableSpecificTool(m_2DTool);
 
-            if (!PanelManager.m_Instance.IsPanelOpen(m_2DPanelType))
-            {
-                SketchControlsScript.m_Instance.OpenPanelOfType(
-                    m_2DPanelType,
-                    GetLongPressPanelSpawnTransform());
-            }
+            m_BasePathToolInstance.FinishStrokeCapture();
+            m_StyleCurveToolInstance.FinishStrokeCapture();
 
-            m_Was2DPanelOpen =
-                PanelManager.m_Instance.IsPanelOpen(m_2DPanelType);
-        }
-
-        /// <summary>
-        /// Returns to the Markov Pen selection popup.
-        /// </summary>
-        public void BackToOptions()
-        {
-            MarkovPenPopUpSwitcher.Switch(
-                this,
-                SketchControlsScript.GlobalCommands.MarkovPenOptions);
-        }
-
-        /// <summary>
-        /// Closes the 2D Markov Pen popup.
-        /// </summary>
-        public void HandleOKButton()
-        {
-            RequestClose(true);
+            sketchSurfacePanel.EnableSpecificTool(toolType);
         }
 
         /// <summary>
@@ -204,11 +219,9 @@ namespace TiltBrush
         /// </remarks>
         public void SaveDrawing()
         {
-            if (!MarkovPenDrawingFreepaint.IsDrawingFinished)
+
+            if (!IsDrawingFinished())
             {
-                Debug.LogWarning(
-                    "MarkovPen: Complete both the base curve and " +
-                    "the style curve before saving.");
                 return;
             }
 
@@ -228,6 +241,15 @@ namespace TiltBrush
             CompleteDrawing(false);
         }
 
+
+        private void OnDestroy()
+        {
+            m_BasePathToolInstance.FinishStrokeCapture();
+            m_StyleCurveToolInstance.FinishStrokeCapture();
+
+            m_BasePathToolInstance.DeleteCapturedStrokes();
+            m_StyleCurveToolInstance.DeleteCapturedStrokes();
+        }
         /// <summary>
         /// Completes the current drawing operation and closes
         /// the Markov Pen drawing panel.
@@ -253,22 +275,81 @@ namespace TiltBrush
             // Save or restore the current drawing data.
             if (save)
             {
-                MarkovPenDrawingFreepaint.BackupPaintPointLists();
+                m_BasePathToolInstance.BackupPaintPointLists();
+                m_StyleCurveToolInstance.BackupPaintPointLists();
             }
             else
             {
-                MarkovPenDrawingFreepaint.RestorePaintPointListsFromBackup();
+                m_BasePathToolInstance.RestorePaintPointListsFromBackup();
+                m_StyleCurveToolInstance.RestorePaintPointListsFromBackup();
             }
 
             // Stop drawing before hiding the panel.
             drawingPanel.PrepareForClose();
 
-            MarkovPenDrawingFreepaint.ResetPointer();
-            MarkovPenSketchMemoryScript.DeleteNewMarkovStrokes();
-
             // OnDisablePanel finalizes the Markov Pen if
             // the control point lists are not empty.
             PanelManager.m_Instance.HidePanel(drawingPanel.Type);
+            List<Vector3> baseCurvePoints = m_BasePathToolInstance.BasePathPoints.Select(items => items.Position).ToList();
+            List<Vector3> styleCurvePoints = m_StyleCurveToolInstance.StyleCurvePoints.Select(items => items.Position).ToList();
+
+            if (baseCurvePoints.Count == 0 || styleCurvePoints.Count == 0)
+            {
+                return;
+            }
+
+            MarkovPenTool.CreateMarkovPen(baseCurvePoints, styleCurvePoints);
+
+            RequestClose(true);
+
+            if (SketchSurfacePanel.m_Instance != null)
+            {
+                SketchSurfacePanel.m_Instance.EnableSpecificTool(
+                    BaseTool.ToolType.MarkovPenTool);
+            }
+
+        }
+
+        /// <summary>
+        /// Checks whether both Markov pen paths are completed.
+        /// </summary>
+        private bool IsDrawingFinished()
+        {
+            bool basePathFinished =
+                m_BasePathToolInstance != null &&
+                m_BasePathToolInstance.IsPathFinished;
+
+            bool styleCurveFinished =
+                m_StyleCurveToolInstance != null &&
+                m_StyleCurveToolInstance.IsPathFinished;
+
+            if (!basePathFinished && !styleCurveFinished)
+            {
+                ShowError("Complete both the base path and the style curve.");
+                return false;
+            }
+
+            if (!basePathFinished)
+            {
+                ShowError("The base path is not complete.");
+                return false;
+            }
+
+            if (!styleCurveFinished)
+            {
+                ShowError("The style curve is not complete.");
+                return false;
+            }
+
+            return true;
+        }
+        private void ShowError(string message)
+        {
+            Debug.LogWarning($"MarkovPen: {message}");
+
+            OutputWindowScript.m_Instance?.CreateInfoCardAtController(
+                InputManager.ControllerName.Brush,
+                $"MarkovPen: {message}");
         }
 
     }

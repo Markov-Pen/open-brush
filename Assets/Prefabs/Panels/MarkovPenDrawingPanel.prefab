@@ -288,6 +288,10 @@ MonoBehaviour:
   m_CanBeDetachedFromWand: 1
   m_PopUpGazeDuration: 0.2
   m_PromoBorders: []
+  m_DirectionIndicator: {fileID: 120718132064851390, guid: 30133aa311127674b9021c2f6baae4d3,
+    type: 3}
+  m_DirectionIndicatorPanelOffset: 0.03
+  m_DirectionIndicatorControllerOffset: 0.02
   m_DrawingCollider: {fileID: 6574194}
   m_SizeMultiplier: 0.5
   references:

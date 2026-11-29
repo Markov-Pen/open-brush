@@ -2632,7 +2632,7 @@ MonoBehaviour:
   m_AllowUnavailable: 0
   m_LinkedUIObject: {fileID: 0}
   m_LongPressDuration: 0.3
-  m_Tool: 11002
+  m_Tool: 20000
   m_EatGazeInputOnPress: 1
   references:
     version: 2

@@ -3053,8 +3053,16 @@ namespace TiltBrush
                     int panelsHit = 0;
                     for (int i = 0; i < aAllPanels.Count; ++i)
                     {
+                        // The Markov Pen path tool handles drawing panel interaction.
+                        if (MarkovPenDrawingPanel.IsOpen &&
+                            aAllPanels[i].m_Panel is MarkovPenDrawingPanel)
+                        {
+                            continue;
+                        }
+
                         // Ignore fixed panels when they are not visible.
-                        if (!m_PanelManager.GazePanelsAreVisible() && aAllPanels[i].m_Panel.m_Fixed)
+                        if (!m_PanelManager.GazePanelsAreVisible() &&
+                            aAllPanels[i].m_Panel.m_Fixed)
                         {
                             continue;
                         }
@@ -3270,9 +3278,15 @@ namespace TiltBrush
                     aAllPanels[m_CurrentGazeObject].m_Panel.PanelGazeActive(true);
                     aAllPanels[m_CurrentGazeObject].m_Panel.SetPositioningPercent(0.0f);
 
-                    if (m_GazeResults[m_CurrentGazeObject].m_ControllerName == InputManager.ControllerName.Brush)
+                    if (m_GazeResults[m_CurrentGazeObject].m_ControllerName
+                        == InputManager.ControllerName.Brush)
                     {
-                        m_SketchSurfacePanel.RequestHideActiveTool(true);
+                        bool isMarkovDrawingPanel =
+                            aAllPanels[m_CurrentGazeObject].m_Panel
+                                is MarkovPenDrawingPanel;
+
+                        m_SketchSurfacePanel.RequestHideActiveTool(
+                            !isMarkovDrawingPanel);
                     }
                 }
                 else

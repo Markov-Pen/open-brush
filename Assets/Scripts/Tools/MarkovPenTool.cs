@@ -20,83 +20,161 @@ using UnityEngine;
 namespace TiltBrush
 {
     /// <summary>
-    /// Drawing tool that synthesizes free-hand curve styles along arbitrary base paths
+    /// Drawing tool that synthesizes free-hand curve styles
+    /// along arbitrary base paths.
     /// </summary>
     public class MarkovPenTool : FreePaintTool
     {
         /// <summary>
-        /// The internal MarkovPen instance that handles training and synthesis
+        /// The internal MarkovPen instance that handles
+        /// training and synthesis.
         /// </summary>
         private static MarkovPen m_MarkovPen;
 
         /// <summary>
-        /// The last pointer position and rotation to be returned when there is no more input
+        /// The last pointer position and rotation to be
+        /// returned when there is no more input.
         /// </summary>
-        private Tuple<Vector3, Quaternion> m_LastPointer = new(Vector3.zero, Quaternion.identity);
+        private Tuple<Vector3, Quaternion> m_LastPointer =
+            new(Vector3.zero, Quaternion.identity);
 
         /// <summary>
-        /// Activate or deactivate the Markov Pen tool
+        /// Activates or deactivates the Markov Pen tool.
         /// </summary>
-        /// 
-        /// <param name="isEnabled">
-        /// true to activate the tool; false to deactivate it
-        /// </param>
         public override void EnableTool(bool isEnabled)
         {
+            Debug.Log(
+                $"[MarkovPenTool][EnableTool][Before] " +
+                $"Enabled: {isEnabled}, " +
+                $"Frame: {Time.frameCount}");
+
             base.EnableTool(isEnabled);
+
+            Debug.Log(
+                $"[MarkovPenTool][EnableTool][After] " +
+                $"Enabled: {isEnabled}, " +
+                $"ToolHidden: {m_ToolHidden}, " +
+                $"EatInput: {m_EatInput}, " +
+                $"MarkovPenExists: {m_MarkovPen != null}, " +
+                $"Frame: {Time.frameCount}");
         }
 
         /// <summary>
-        /// Show or hide the tool's visual indicators
+        /// Shows or hides the tool's visual indicators.
         /// </summary>
-        /// <param name="isHidden">
-        /// true to hide the tool visuals; false to show them
-        /// </param>
         public override void HideTool(bool isHidden)
         {
+            Debug.Log(
+                $"[MarkovPenTool][HideTool] " +
+                $"Hidden: {isHidden}, " +
+                $"Frame: {Time.frameCount}");
+
             base.HideTool(isHidden);
+            if (!isHidden)
+            {
+                PointerManager pointerManager =
+                    PointerManager.m_Instance;
+
+                if (pointerManager == null)
+                {
+                    return;
+                }
+
+                pointerManager.RequestPointerRendering(true);
+                pointerManager.AllowPointerPreviewLine(true);
+            }
         }
 
         /// <summary>
-        /// Read controller input and drive synthesis
+        /// Reads controller input and drives synthesis.
         /// </summary>
-        ///
-        /// <remarks>
-        /// Called every tool update tick.
-        /// </remarks>
         public override void UpdateTool()
         {
+            LogDrawingState("Before base.UpdateTool");
+
             if (m_MarkovPen == null)
             {
+                Debug.LogWarning(
+                    "[MarkovPenTool] MarkovPen instance is null.");
+
                 base.UpdateTool();
+
+                LogDrawingState("After base.UpdateTool - Fallback");
+
                 return;
             }
 
-            bool triggerDown = InputManager.Brush.GetCommandDown(InputManager.SketchCommands.Activate);
+            bool triggerDown = InputManager.Brush.GetCommandDown(
+                InputManager.SketchCommands.Activate);
+
+            Debug.Log(
+                $"[MarkovPenTool][TriggerDown] " +
+                $"TriggerDown: {triggerDown}, " +
+                $"Frame: {Time.frameCount}");
 
             if (triggerDown)
             {
+                Debug.Log(
+                    $"[MarkovPenTool][NewLine] " +
+                    $"Initializing new Markov line. " +
+                    $"Frame: {Time.frameCount}");
+
                 m_MarkovPen.NewLine();
-                (Vector3, Quaternion) start = base.GetPointerPosition();
-                m_LastPointer = Tuple.Create(start.Item1, start.Item2);
+
+                (Vector3, Quaternion) start =
+                    base.GetPointerPosition();
+
+                m_LastPointer = Tuple.Create(
+                    start.Item1,
+                    start.Item2);
+
+                Debug.Log(
+                    $"[MarkovPenTool][NewLine] " +
+                    $"StartPosition: {start.Item1}, " +
+                    $"StartRotation: {start.Item2}");
             }
 
-            List<Tuple<Vector3, Quaternion>> pointers = m_MarkovPen.Stylize(base.GetPointerPosition());
+            List<Tuple<Vector3, Quaternion>> pointers =
+                m_MarkovPen.Stylize(base.GetPointerPosition());
+
+            Debug.Log(
+                $"[MarkovPenTool][Stylize] " +
+                $"GeneratedPointers: {pointers.Count}, " +
+                $"Frame: {Time.frameCount}");
 
             if (pointers.Count > 0)
             {
                 m_LastPointer = pointers[0];
                 pointers.RemoveAt(0);
+
+                Debug.Log(
+                    $"[MarkovPenTool][Stylize] " +
+                    $"LastPointerPosition: {m_LastPointer.Item1}");
             }
 
             base.UpdateTool();
 
-            PointerScript pointer = PointerManager.m_Instance.MainPointer;
+            LogDrawingState("After base.UpdateTool");
+
+            PointerScript pointer =
+                PointerManager.m_Instance.MainPointer;
+
+            if (pointer == null)
+            {
+                Debug.LogWarning(
+                    "[MarkovPenTool] MainPointer is null.");
+            }
+
+            Debug.Log(
+                $"[MarkovPenTool][Pointer] " +
+                $"RemainingPointers: {pointers.Count}, " +
+                $"IsCreatingStroke: " +
+                $"{(pointer != null && pointer.IsCreatingStroke())}, " +
+                $"Frame: {Time.frameCount}");
 
             while (pointers.Count > 0)
             {
                 m_LastPointer = pointers[0];
-
 
                 PointerManager.m_Instance.SetPointerTransform(
                     InputManager.ControllerName.Brush,
@@ -105,40 +183,80 @@ namespace TiltBrush
 
                 if (pointer != null && pointer.IsCreatingStroke())
                 {
+                    Debug.Log(
+                        $"[MarkovPenTool][UpdateLine] " +
+                        $"Updating stroke geometry. " +
+                        $"Position: {m_LastPointer.Item1}, " +
+                        $"Frame: {Time.frameCount}");
+
                     pointer.UpdateLineFromObject();
                 }
 
                 pointers.RemoveAt(0);
             }
+
+            LogDrawingState("End of UpdateTool");
         }
 
         /// <summary>
-        /// Retrieve the world-space position and rotation for the brush pointer
+        /// Retrieves the world-space position and rotation
+        /// for the brush pointer.
         /// </summary>
-        /// 
-        /// <returns>
-        /// A tuple of (position, rotation) in global coordinates
-        /// </returns>
         protected override (Vector3, Quaternion) GetPointerPosition()
         {
+            if (m_MarkovPen == null)
+            {
+                return base.GetPointerPosition();
+            }
 
-            if (m_MarkovPen == null) return base.GetPointerPosition();
-
-            return (m_LastPointer.Item1, m_LastPointer.Item2);
+            return (
+                m_LastPointer.Item1,
+                m_LastPointer.Item2);
         }
 
         /// <summary>
-        /// Create a new Markov pen
+        /// Creates a new Markov Pen.
         /// </summary>
-        /// <param name="basePath">
-        /// Control Points of the example base path
-        /// </param>
-        /// <param name="styleCurve">
-        /// Control points of the example style curve
-        /// </param>
-        public static void CreateMarkovPen(List<Vector3> basePath, List<Vector3> styleCurve)
+        public static void CreateMarkovPen(
+            List<Vector3> basePath,
+            List<Vector3> styleCurve)
         {
+            Debug.Log(
+                $"[MarkovPenTool][CreateMarkovPen][Before] " +
+                $"BasePathPoints: {basePath?.Count}, " +
+                $"StyleCurvePoints: {styleCurve?.Count}, " +
+                $"Frame: {Time.frameCount}");
+
             m_MarkovPen = new MarkovPen(basePath, styleCurve);
+
+            Debug.Log(
+                $"[MarkovPenTool][CreateMarkovPen][After] " +
+                $"MarkovPenExists: {m_MarkovPen != null}, " +
+                $"Frame: {Time.frameCount}");
+        }
+
+        /// <summary>
+        /// Logs the current drawing and pointer state.
+        /// Used for debugging only.
+        /// </summary>
+        private void LogDrawingState(string context)
+        {
+            PointerManager pointerManager =
+                PointerManager.m_Instance;
+
+            Debug.Log(
+                $"[MarkovPenTool][{context}] " +
+                $"Trigger: {m_brushTrigger}, " +
+                $"TriggerRatio: {m_brushTriggerRatio}, " +
+                $"EatInput: {m_EatInput}, " +
+                $"ToolHidden: {m_ToolHidden}, " +
+                $"CreatingStroke: " +
+                $"{pointerManager?.IsMainPointerCreatingStroke()}, " +
+                $"StraightEdge: {pointerManager?.StraightEdgeModeEnabled}, " +
+                $"MarkovPenExists: {m_MarkovPen != null}, " +
+                $"CurrentTool: " +
+                $"{SketchSurfacePanel.m_Instance?.GetCurrentToolType()}, " +
+                $"Frame: {Time.frameCount}");
         }
     }
 }
