@@ -97,7 +97,6 @@ namespace TiltBrush
             {
                 m_LastPointer = pointers[0];
 
-
                 PointerManager.m_Instance.SetPointerTransform(
                     InputManager.ControllerName.Brush,
                     m_LastPointer.Item1,
