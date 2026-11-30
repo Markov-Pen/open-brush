@@ -19,7 +19,7 @@ using UnityEngine;
 namespace TiltBrush
 {
     partial class MarkovPen
-    { 
+    {
         /// <summary>
         /// Represents the synthesis engine of a Markov Pen 
         /// that generates associations of the target mapping
@@ -42,9 +42,11 @@ namespace TiltBrush
             /// <param name="targetMapping">
             /// The target mapping to populate
             /// </param>
+            /// 
             /// <returns>
             /// A list of control points on the target style curve
             /// and the associated rotations of the controller
+            /// </returns>
             public List<Tuple<Vector3, Quaternion>> Reconstruct(ExampleMapping exampleMapping, TargetMapping targetMapping)
             {
 
@@ -70,7 +72,7 @@ namespace TiltBrush
 
                 return generatedPoints;
             }
-          
+
             /// @brief Synthesize new stylization using the Markov chain model 
             /// 
             /// Generates new control points along a target base path using
@@ -90,6 +92,11 @@ namespace TiltBrush
                 while (true)
                 {
                     Vector2 offsets = markovChain.Mapping.GetOffsets(index);
+                    if (index == 0)
+                    {
+                        offsets.x = Randomize(offsets.x);
+                        ///Debug.Log("Randomize offset.x is " + offsets.x);
+                    }
 
                     if (!targetMapping.Apply(offsets, index))
                     {
@@ -114,31 +121,32 @@ namespace TiltBrush
             ///<returns>
             ///A pair of variates independently drawn from the standard normal distribution
             ///</returns>
-            public (double x, double y) GenerateStandardNormalVariates()
+            public (float x, float y) GenerateStandardNormalVariates()
             {
-
+                System.Random rand = new System.Random();
                 // Variate from the uniform distribution on the interval [0...1)   
-                double u = Random.Shared.NextDouble();
+                float u = (float)rand.NextDouble();
 
                 // Angle of random vector given in polar coordinates
-                double angle = 2.0 * Math.PI * u;
+                float angle = 2.0f * (float)Math.PI * u;
 
                 // Another variate from the uniform distribution on the interval (0...1)
                 //Must not be zero
-                do {
-                    u = Random.Shared.NextDouble();
-                } while (u == 0.0);
+                do
+                {
+                    u = (float)rand.NextDouble();
+                } while (u == 0.0f);
 
                 // Magnitude of random vector given in polar coordinates
-                double magnitude = Math.Sqrt(-2.0 * Math.Log(u));
+                float magnitude = (float)Math.Sqrt(-2.0f * Math.Log(u));
 
                 // x any y coordinate of random vector are standard normal variates
-                double x = Math.Cos(angle) * magnitude;
-                double y = Math.Sin(angle) * magnitude;
+                float x = (float)Math.Cos(angle) * magnitude;
+                float y = (float)Math.Sin(angle) * magnitude;
 
                 return (x, y);
             }
-          
+
             /// <summary>
             /// Producs a pair of random values by introducing random 
             /// variation around the provided mean values
@@ -147,16 +155,16 @@ namespace TiltBrush
             /// <returns>
             /// A pair of randomly adjusted values
             /// </returns>
-            public (double ending1, double ending2) Randomize((double mean1, double mean2) meanValue)
+            public (float ending1, float ending2) Randomize((float mean1, float mean2) meanValue)
             {
                 // Standard deviations are asumed to be half of the mean values
-                (double std1, double std2) standardDeviations;
-                standardDeviations.std1 = meanValue.mean1 / 2.0;
-                standardDeviations.std2 = meanValue.mean2 / 2.0;
+                (float std1, float std2) standardDeviations;
+                standardDeviations.std1 = meanValue.mean1 / 2.0f;
+                standardDeviations.std2 = meanValue.mean2 / 2.0f;
 
                 // Retrieve standard normal variates
-                (double variate1, double variate2) variates = GenerateStandardNormalVariates();
-                (double ending1, double ending2) endings;
+                (float variate1, float variate2) variates = GenerateStandardNormalVariates();
+                (float ending1, float ending2) endings;
 
                 //Apply mean values and standard deviations
                 endings.ending1 = standardDeviations.std1 * variates.variate1 + meanValue.mean1;
@@ -164,7 +172,7 @@ namespace TiltBrush
 
                 return endings;
             }
-          
+
             /// <summary>
             /// Generate random variation of a value
             /// Wrapper around the two-value randomization method.
@@ -175,10 +183,10 @@ namespace TiltBrush
             /// <returns>
             /// A randomly adjusted value.
             /// </returns>
-            public double Randomize(double meanValue)
+            public float Randomize(float meanValue)
             {
                 return Randomize((meanValue, meanValue)).ending1;
-            }            
+            }
         }
     }
 }

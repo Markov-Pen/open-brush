@@ -170,7 +170,7 @@ namespace TiltBrush
             /// </returns>
             public bool IsRepetitive()
             {
-                return true;
+                return false;
             }
 
             /// <summary>
@@ -371,6 +371,15 @@ namespace TiltBrush
                     m_OffsetsAlongBasePath.RemoveAt(
                         m_OffsetsAlongBasePath.Count - 1);
                     m_Mapping.RemoveAt(m_Mapping.Count - 1);
+                }
+                else
+                {
+                    Debug.Log("MarkovPen: Mapping is repetitive");
+                    m_OffsetsAlongBasePath.Insert(
+                        0,
+                        m_Mapping[0].x + (m_BasePath.ArcLength() - m_Mapping.Last().x));
+
+                    Debug.Log("MarkovPen: Gap size is " + m_OffsetsAlongBasePath[0]);
                 }
             }
         }
