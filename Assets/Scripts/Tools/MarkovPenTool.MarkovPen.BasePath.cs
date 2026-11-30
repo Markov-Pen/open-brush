@@ -22,7 +22,7 @@ namespace TiltBrush
 {
     public partial class MarkovPen
 
-    { 
+    {
         /// <summary>
         /// Represents the base path of a Markov Pen
         /// </summary>
