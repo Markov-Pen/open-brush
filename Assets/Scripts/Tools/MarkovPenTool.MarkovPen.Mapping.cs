@@ -81,7 +81,9 @@ namespace TiltBrush
             /// </summary>
             /// 
             /// <param name="index">
-            /// The index of the association to retrieve</param>
+            /// The index of the association to retrieve
+            /// </param>
+            ///
             /// <returns>
             /// A Vector2 representing the association (x = arc length position, y = offset)
             /// </returns>
@@ -112,11 +114,8 @@ namespace TiltBrush
             private float m_SamplingInterval = k_SamplingInterval;
 
             /// <summary>
-            /// Offsets between each projection point on the base path
+            /// Offsets between each projection point on the base path and its predecessor
             /// </summary>
-            /// <remarks>
-            /// and its predecessor
-            /// </remarks>
             private List<float> m_OffsetsAlongBasePath;
 
             /// <summary>
