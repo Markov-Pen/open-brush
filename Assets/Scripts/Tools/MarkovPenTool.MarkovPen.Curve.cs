@@ -36,7 +36,7 @@ namespace TiltBrush
             /// The arc length positions of the knots
             /// </summary>
             protected List<float> m_ArcLengthPositions;
-            
+
             /// <summary>
             /// The 3D positions of the knot points
             /// </summary>
@@ -47,7 +47,7 @@ namespace TiltBrush
             /// Call AddControlPoint at least once before reading this property.
             /// </summary>
             public Vector3 LatestControlPoint => m_ControlPoints[^1];
-            
+
             /// <summary>
             /// The previous input cached for Elasticurve smoothing 
             /// </summary>
@@ -85,7 +85,7 @@ namespace TiltBrush
                 m_Responsiveness = responsiveness;
                 m_ArcLengthPositions = new List<float> { 0f };
             }
-            
+
             /// <summary> 
             /// Construct a Curve instance from a set of control points
             /// </summary>
@@ -97,7 +97,7 @@ namespace TiltBrush
             /// <param name="controlPoints">
             /// Points forming the curve in OpenBrush
             /// </param>
-            public Curve(List<Vector3> controlPoints): this()
+            public Curve(List<Vector3> controlPoints) : this()
             {
                 foreach (var point in controlPoints)
                 {
@@ -561,7 +561,7 @@ namespace TiltBrush
             /// 
             /// <param name="v"> 
             /// The original vector
-            /// <param>
+            /// </param>
             /// 
             /// <returns>
             /// A vector that corresponds to the original vector 
