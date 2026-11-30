@@ -121,7 +121,6 @@ namespace TiltBrush
         /// </returns>
         protected override (Vector3, Quaternion) GetPointerPosition()
         {
-
             if (m_MarkovPen == null) return base.GetPointerPosition();
 
             return (m_LastPointer.Item1, m_LastPointer.Item2);
