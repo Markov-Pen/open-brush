@@ -44,7 +44,7 @@ namespace TiltBrush
         [SerializeField] private LineRenderer m_DirectionIndicator;
         [SerializeField, Min(0.0f)] private float m_DirectionIndicatorPanelOffset = 0.03f;
         [SerializeField, Min(0.0f)] private float m_DirectionIndicatorControllerOffset = 0.02f;
-        
+
         // Initial responsiveness for live style smoothing; 1 disables smoothing.
         private const float k_StyleResponsiveness = 0.5f;
 
@@ -128,9 +128,7 @@ namespace TiltBrush
             }
 
             // Start each style stroke with fresh smoothing history.
-            if (!s_HasStyleCurveStrokeStarted ||
-                !m_brushTrigger ||
-                s_IsStyleCurveDone)
+            if (s_DrawingState == DrawingState.Finished)
             {
                 m_StyleSmoothingCurve = null;
             }
@@ -576,7 +574,7 @@ namespace TiltBrush
                 StopDrawing();
                 return;
             }
-            
+
             bool isPaintingActive =
                 m_brushTrigger &&
                 s_DrawingState != DrawingState.Finished &&
@@ -584,7 +582,7 @@ namespace TiltBrush
                 !IsViewOnlyMultiplayer();
 
             // Apply Elasticurve smoothing while drawing the freehand style stroke.
-            if (isPaintingActive && s_IsBaseCurveDone)
+            if (isPaintingActive && s_DrawingState == DrawingState.DoneBaseCurve)
             {
                 if (m_StyleSmoothingCurve == null)
                 {
