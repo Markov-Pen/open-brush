@@ -21,8 +21,12 @@ namespace TiltBrush
     {
         private static readonly HashSet<Stroke> s_StrokesBeforeMarkovDrawing = new();
 
-        /// @brief Start capturing the current sketch stroke state before Markov drawing begins
+        /// <summary>
+        /// Start capturing the current sketch stroke state before Markov drawing begins
+        /// </summary>
+        /// <remarks>
         /// Stores all currently existing strokes so newly created Markov strokes can be detected later.
+        /// </remarks>
         public static void BeginMarkovStrokeCapture()
         {
             s_StrokesBeforeMarkovDrawing.Clear();
@@ -45,6 +49,7 @@ namespace TiltBrush
 
         /// @brief Delete all strokes that were created after Markov stroke capture started
         /// Keeps the saved Markov point lists unchanged.
+        /// </remarks>
         public static void DeleteNewMarkovStrokes()
         {
             LinkedList<Stroke> memoryList = GetMemoryList();

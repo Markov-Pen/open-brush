@@ -1,4 +1,4 @@
-// Copyright 2026 Marvin Link, Katrin Lang, Artur Meshalkin
+// Copyright 2026 Marvin Link, Katrin Lang
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,7 +21,8 @@ using Vector3 = UnityEngine.Vector3;
 namespace TiltBrush
 {
     public partial class MarkovPen
-    { 
+
+    {
         /// <summary>
         /// Represents the base path of a Markov Pen
         /// </summary>
@@ -44,7 +45,7 @@ namespace TiltBrush
 
             /// <summary> 
             /// The list of smooth normals for each knot
-            /// <summary>
+            /// </summary>
             private readonly List<Vector3> m_SmoothNormals = new();
 
             /// <summary> 
@@ -209,7 +210,7 @@ namespace TiltBrush
             /// Compute smoothed tangent vector at given index
             /// </summary>
             /// 
-            /// <param name="l">
+            /// <param name="index">
             /// The knot index starting from 0
             /// </param>
             /// 
@@ -220,7 +221,7 @@ namespace TiltBrush
             {
                 float center = m_ArcLengthPositions[index];
                 float windowSize = 2 * Tap + 1;
-                
+
                 Vector3 smoothTangentVector = Vector3.zero;
                 // Add up tangent vectors
                 for (float l = center - Tap; l <= center + Tap; l += (1.0f / windowSize))
@@ -274,16 +275,16 @@ namespace TiltBrush
             /// </returns>
             public List<float> Project(Vector3 toProject)
             {
-                List<float> projections = new List<float>();
+                List<float> projections = new();
 
                 // If the curve is a straight line, just project on that
-                if(m_ControlPoints.Count == 2)
+                if (m_ControlPoints.Count == 2)
                 {
                     Vector3 tangentDirection =
                         Vector3.Normalize(m_ControlPoints.Last() - m_ControlPoints.First());
 
-                    Vector3 toPoint = toProject - m_ControlPoints[0];  
-                    
+                    Vector3 toPoint = toProject - m_ControlPoints[0];
+
                     projections.Add(Vector3.Dot(toPoint, tangentDirection));
 
                     return projections;
@@ -412,7 +413,7 @@ namespace TiltBrush
                 Vector3 basePoint = PositionAt(l);
                 Vector3 toPoint = point - basePoint;
 
-                Vector3 normal= SmoothNormalAt(l).normalized;
+                Vector3 normal = SmoothNormalAt(l).normalized;
 
                 float projection = Vector3.Dot(normal, toPoint);
                 Vector3 offset = normal * projection;

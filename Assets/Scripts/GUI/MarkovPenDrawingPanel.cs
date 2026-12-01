@@ -17,9 +17,13 @@ using UnityEngine.PlayerLoop;
 
 namespace TiltBrush
 {
-    /// @brief Provides the drawing panel used by the Markov pen drawing tool
+    /// <summary>
+    /// Provides the drawing panel used by the Markov pen drawing tool
+    /// </summary>
+    /// <remarks>
     /// Handles panel lifetime state, drawing collider raycasts,
     /// button raycasts, and panel button actions.
+    /// </remarks>
     public class MarkovPenDrawingPanel : BasePanel
     {
         private const float k_RaycastMaxDistance = 100.0f;
@@ -71,7 +75,9 @@ namespace TiltBrush
         /// @brief Get the collider used for the close button
         public Collider CloseButtonCollider => m_CloseButtonCollider;
 
-        /// @brief Initialize the panel instance and stores the initial visual state
+        /// <summary>
+        /// Initialize the panel instance and stores the initial visual state
+        /// </summary>
         protected override void Awake()
         {
             base.Awake();
@@ -100,7 +106,9 @@ namespace TiltBrush
             }
         }
 
-        /// @brief Activate the panel and prepares the Markov drawing tool
+        /// <summary>
+        /// Activate the panel and prepares the Markov drawing tool
+        /// </summary>
         protected override void OnEnablePanel()
         {
             base.OnEnablePanel();
@@ -140,8 +148,10 @@ namespace TiltBrush
             }
         }
 
-        /// @brief Set the currently hovered panel button and updates its visual state
-        /// @param buttonCollider The collider of the button that is currently hovered.
+        /// <summary>
+        /// Set the currently hovered panel button and updates its visual state
+        /// </summary>
+        /// <param name="buttonCollider">The collider of the button that is currently hovered.</param>
         public void SetHoveredButton(Collider buttonCollider)
         {
             if (m_HoveredButton == buttonCollider)
@@ -154,10 +164,12 @@ namespace TiltBrush
             SetButtonHoverVisual(m_HoveredButton, true);
         }
 
-        /// @brief Try to get the closest point on the drawing collider using a ray
-        /// @param ray The ray used to test the drawing collider.
-        /// @param worldPoint The resulting world-space point on the drawing collider.
-        /// @return True if the ray hit the drawing collider.
+        /// <summary>
+        /// Try to get the closest point on the drawing collider using a ray
+        /// </summary>
+        /// <param name="ray">The ray used to test the drawing collider.</param>
+        /// <param name="worldPoint">The resulting world-space point on the drawing collider.</param>
+        /// <returns>True if the ray hit the drawing collider.</returns>
         public bool TryGetClosestPanelPoint(Ray ray, out Vector3 worldPoint)
         {
             if (!TryRaycast(m_DrawingCollider, ray, out RaycastHit raycastHit))
@@ -170,11 +182,13 @@ namespace TiltBrush
             return true;
         }
 
-        /// @brief Try to get a drawing point from the drawing collider using a ray
-        /// @param ray The ray used to test the drawing collider.
-        /// @param point2D The resulting local two-dimensional point on the drawing panel.
-        /// @param worldPoint The resulting world-space point on the drawing panel.
-        /// @return True if the ray hit the drawing collider.
+        /// <summary>
+        /// Try to get a drawing point from the drawing collider using a ray
+        /// </summary>
+        /// <param name="ray">The ray used to test the drawing collider.</param>
+        /// <param name="point2D">The resulting local two-dimensional point on the drawing panel.</param>
+        /// <param name="worldPoint">The resulting world-space point on the drawing panel.</param>
+        /// <returns>True if the ray hit the drawing collider.</returns>
         public bool TryGetDrawingPoint(
             Ray ray,
             out Vector2 point2D,
@@ -193,10 +207,12 @@ namespace TiltBrush
             return true;
         }
 
-        /// @brief Try to get the closest button collider hit by a ray
-        /// @param ray The ray used to test the button colliders.
-        /// @param worldPoint The resulting world-space point on the button collider.
-        /// @return The closest hit button collider, or null if no button was hit.
+        /// <summary>
+        /// Try to get the closest button collider hit by a ray
+        /// </summary>
+        /// <param name="ray">The ray used to test the button colliders.</param>
+        /// <param name="worldPoint">The resulting world-space point on the button collider.</param>
+        /// <returns>The closest hit button collider, or null if no button was hit.</returns>
         public Collider TryGetButtonPoint(Ray ray, out Vector3 worldPoint)
         {
             worldPoint = Vector3.zero;
@@ -300,9 +316,11 @@ namespace TiltBrush
             return true;
         }
 
-        /// @brief Update the hover scale for a panel button
-        /// @param buttonCollider The collider of the button to update.
-        /// @param isHovered True when the button is hovered.
+        /// <summary>
+        /// Update the hover scale for a panel button
+        /// </summary>
+        /// <param name="buttonCollider">The collider of the button to update.</param>
+        /// <param name="isHovered">True when the button is hovered.</param>
         private void SetButtonHoverVisual(Collider buttonCollider, bool isHovered)
         {
             if (buttonCollider == null)

@@ -1,4 +1,4 @@
-// Copyright 2026 Marvin Link, Katrin Lang, Artur Meshalkin
+// Copyright 2026 Marvin Link, Katrin Lang
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -36,12 +36,18 @@ namespace TiltBrush
             /// The arc length positions of the knots
             /// </summary>
             protected List<float> m_ArcLengthPositions;
-            
+
             /// <summary>
             /// The 3D positions of the knot points
             /// </summary>
             protected List<Vector3> m_ControlPoints = new();
-            
+
+            /// <summary>
+            /// Gets the latest accepted control point.
+            /// Call AddControlPoint at least once before reading this property.
+            /// </summary>
+            public Vector3 LatestControlPoint => m_ControlPoints[^1];
+
             /// <summary>
             /// The previous input cached for Elasticurve smoothing 
             /// </summary>
@@ -79,7 +85,7 @@ namespace TiltBrush
                 m_Responsiveness = responsiveness;
                 m_ArcLengthPositions = new List<float> { 0f };
             }
-            
+
             /// <summary> 
             /// Construct a Curve instance from a set of control points
             /// </summary>
@@ -91,7 +97,7 @@ namespace TiltBrush
             /// <param name="controlPoints">
             /// Points forming the curve in OpenBrush
             /// </param>
-            public Curve(List<Vector3> controlPoints): this()
+            public Curve(List<Vector3> controlPoints) : this()
             {
                 foreach (var point in controlPoints)
                 {
@@ -147,7 +153,9 @@ namespace TiltBrush
                     m_LastInput,
                     controlPoint
                 };
-                Vector3 interpolatedPoint= Interpolate(segment, m_Responsiveness);
+
+                // Elasticurve implementation
+                Vector3 interpolatedPoint = Interpolate(segment, m_Responsiveness);
 
                 m_LastInput = controlPoint;
 
@@ -211,7 +219,7 @@ namespace TiltBrush
 
                 if (l >= m_ArcLengthPositions.Last())
                 {
-                    Vector3[] lastSegment = GetSegmentPositions(m_ControlPoints.Count-2);
+                    Vector3[] lastSegment = GetSegmentPositions(m_ControlPoints.Count - 2);
                     Vector3 tangent = ComputeTangentsAtEndpoints(lastSegment).Item2;
 
                     return m_ControlPoints[^1] +
@@ -553,7 +561,7 @@ namespace TiltBrush
             /// 
             /// <param name="v"> 
             /// The original vector
-            /// <param>
+            /// </param>
             /// 
             /// <returns>
             /// A vector that corresponds to the original vector 
