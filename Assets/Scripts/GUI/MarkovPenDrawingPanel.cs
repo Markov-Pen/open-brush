@@ -1,5 +1,19 @@
-﻿using System.Collections.Generic;
+﻿// Copyright 2026 Georgy Libov
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.PlayerLoop;
 
 namespace TiltBrush
 {
@@ -45,47 +59,21 @@ namespace TiltBrush
         private Collider m_HoveredButton;
         private Vector3 m_SaveButtonBaseScale;
         private Vector3 m_CloseButtonBaseScale;
-        private bool m_IsSaved;
 
-        /// <summary>
-        /// Get the active Markov drawing panel instance
-        /// </summary>
-        public static MarkovPenDrawingPanel Instance
-        {
-            get { return s_Instance; }
-        }
+        /// @brief Get the active Markov drawing panel instance
+        public static MarkovPenDrawingPanel Instance => s_Instance;
 
-        /// <summary>
-        /// Get whether the Markov drawing panel is currently open
-        /// </summary>
-        public static bool IsOpen
-        {
-            get { return s_IsOpen; }
-        }
+        /// @brief Get whether the Markov drawing panel is currently open
+        public static bool IsOpen => s_IsOpen;
 
-        /// <summary>
-        /// Get the collider used for drawing input
-        /// </summary>
-        public Collider DrawingCollider
-        {
-            get { return m_DrawingCollider; }
-        }
+        /// @brief Get the collider used for drawing input
+        public Collider DrawingCollider => m_DrawingCollider;
 
-        /// <summary>
-        /// Get the collider used for the save button
-        /// </summary>
-        public Collider SaveButtonCollider
-        {
-            get { return m_SaveButtonCollider; }
-        }
+        /// @brief Get the collider used for the save button
+        public Collider SaveButtonCollider => m_SaveButtonCollider;
 
-        /// <summary>
-        /// Get the collider used for the close button
-        /// </summary>
-        public Collider CloseButtonCollider
-        {
-            get { return m_CloseButtonCollider; }
-        }
+        /// @brief Get the collider used for the close button
+        public Collider CloseButtonCollider => m_CloseButtonCollider;
 
         /// <summary>
         /// Initialize the panel instance and stores the initial visual state
@@ -128,16 +116,13 @@ namespace TiltBrush
             s_IsOpen = true;
 
             MarkovPenSketchMemoryScript.BeginMarkovStrokeCapture();
-
             ApplyPanelScale();
-
             MarkovPenDrawingFreepaint.OnPanelOpened();
-            m_IsSaved = false;
         }
 
-        /// <summary>
-        /// Deactivate the panel and resets the Markov drawing tool state
-        /// </summary>
+
+        /// @brief Deactivate the panel and resets the Markov drawing tool state
+        /// Creates a new Markov pen from the active point lists if both curves contain points.
         protected override void OnDisablePanel()
         {
             base.OnDisablePanel();
@@ -145,23 +130,21 @@ namespace TiltBrush
             SetHoveredButton(null);
             s_IsOpen = false;
 
-            MarkovPenSketchMemoryScript.EndMarkovStrokeCapture();
             MarkovPenDrawingFreepaint.OnPanelClosed();
 
             List<Vector3> baseCurvePoints = MarkovPenDrawingFreepaint.BaseCurvePoints;
             List<Vector3> styleCurvePoints = MarkovPenDrawingFreepaint.StyleCurvePoints;
-            if (m_IsSaved)
+
+            if (baseCurvePoints.Count == 0 || styleCurvePoints.Count == 0)
             {
-                MarkovPenTool.CreateMarkovPen(baseCurvePoints, styleCurvePoints);
-                SketchSurfacePanel.m_Instance.EnableSpecificTool(BaseTool.ToolType.MarkovPenTool);
+                return;
             }
-            else
+
+            MarkovPenTool.CreateMarkovPen(baseCurvePoints, styleCurvePoints);
+
+            if (SketchSurfacePanel.m_Instance != null)
             {
-                if (baseCurvePoints.Count > 0 && styleCurvePoints.Count > 0)
-                {
-                    MarkovPenTool.CreateMarkovPen(baseCurvePoints, styleCurvePoints);
-                    SketchSurfacePanel.m_Instance.EnableSpecificTool(BaseTool.ToolType.MarkovPenTool);
-                }
+                SketchSurfacePanel.m_Instance.EnableSpecificTool(BaseTool.ToolType.MarkovPenTool);
             }
         }
 
@@ -177,9 +160,7 @@ namespace TiltBrush
             }
 
             SetButtonHoverVisual(m_HoveredButton, false);
-
             m_HoveredButton = buttonCollider;
-
             SetButtonHoverVisual(m_HoveredButton, true);
         }
 
@@ -191,15 +172,14 @@ namespace TiltBrush
         /// <returns>True if the ray hit the drawing collider.</returns>
         public bool TryGetClosestPanelPoint(Ray ray, out Vector3 worldPoint)
         {
-            worldPoint = Vector3.zero;
+            if (!TryRaycast(m_DrawingCollider, ray, out RaycastHit raycastHit))
+            {
+                worldPoint = Vector3.zero;
+                return false;
+            }
 
-            float closestDistance = float.MaxValue;
-
-            return TryUpdateClosestColliderHit(
-                m_DrawingCollider,
-                ray,
-                ref closestDistance,
-                ref worldPoint);
+            worldPoint = raycastHit.point;
+            return true;
         }
 
         /// <summary>
@@ -214,16 +194,11 @@ namespace TiltBrush
             out Vector2 point2D,
             out Vector3 worldPoint)
         {
-            point2D = Vector2.zero;
-            worldPoint = Vector3.zero;
-
-            if (m_DrawingCollider == null ||
-                !m_DrawingCollider.Raycast(ray, out RaycastHit raycastHit, k_RaycastMaxDistance))
+            if (!TryGetClosestPanelPoint(ray, out worldPoint))
             {
+                point2D = Vector2.zero;
                 return false;
             }
-
-            worldPoint = raycastHit.point;
 
             Vector3 panelSpacePoint =
                 Quaternion.Inverse(transform.rotation) * (worldPoint - transform.position);
@@ -266,27 +241,71 @@ namespace TiltBrush
             return closestButtonCollider;
         }
 
-        /// <summary>
-        /// Try to update the closest raycast hit for a collider
-        /// </summary>
-        /// <param name="collider">The collider to test.</param>
-        /// <param name="ray">The ray used for the collider test.</param>
-        /// <param name="closestDistance">The current closest hit distance.</param>
-        /// <param name="worldPoint">The current closest world-space hit point.</param>
-        /// <returns>True if the collider produced a closer hit.</returns>
-        private bool TryUpdateClosestColliderHit(
+        /// @brief Handle a press on a Markov drawing panel button
+        /// The save button backs up the active point lists, the close button restores them.
+        /// @param buttonCollider The collider of the pressed button.
+        public void OnButtonPressed(Collider buttonCollider)
+        {
+            if (buttonCollider == null)
+            {
+                return;
+            }
+
+            if (buttonCollider == m_SaveButtonCollider)
+            {
+                MarkovPenDrawingFreepaint.BackupPaintPointLists();
+            }
+            else if (buttonCollider == m_CloseButtonCollider)
+            {
+                MarkovPenDrawingFreepaint.RestorePaintPointListsFromBackup();
+            }
+            else
+            {
+                return;
+            }
+
+            // Stop the panel painting override immediately, before the panel is hidden.
+            s_IsOpen = false;
+
+            MarkovPenDrawingFreepaint.ResetPointer();
+            MarkovPenSketchMemoryScript.DeleteNewMarkovStrokes();
+
+            if (PanelManager.m_Instance != null)
+            {
+                PanelManager.m_Instance.HidePanel(Type);
+            }
+        }
+
+        /// @brief Raycast a single collider within the maximum raycast distance
+        /// @param collider The collider to test.
+        /// @param ray The ray used for the collider test.
+        /// @param raycastHit The resulting raycast hit.
+        /// @return True if the collider was hit.
+        private static bool TryRaycast(Collider collider, Ray ray, out RaycastHit raycastHit)
+        {
+            if (collider == null)
+            {
+                raycastHit = default;
+                return false;
+            }
+
+            return collider.Raycast(ray, out raycastHit, k_RaycastMaxDistance);
+        }
+
+        /// @brief Try to update the closest raycast hit for a collider
+        /// @param collider The collider to test.
+        /// @param ray The ray used for the collider test.
+        /// @param closestDistance The current closest hit distance.
+        /// @param worldPoint The current closest world-space hit point.
+        /// @return True if the collider produced a closer hit.
+        private static bool TryUpdateClosestColliderHit(
             Collider collider,
             Ray ray,
             ref float closestDistance,
             ref Vector3 worldPoint)
         {
-            if (collider == null ||
-                !collider.Raycast(ray, out RaycastHit raycastHit, k_RaycastMaxDistance))
-            {
-                return false;
-            }
-
-            if (raycastHit.distance >= closestDistance)
+            if (!TryRaycast(collider, ray, out RaycastHit raycastHit) ||
+                raycastHit.distance >= closestDistance)
             {
                 return false;
             }
@@ -304,62 +323,39 @@ namespace TiltBrush
         /// <param name="isHovered">True when the button is hovered.</param>
         private void SetButtonHoverVisual(Collider buttonCollider, bool isHovered)
         {
-            if (buttonCollider == m_SaveButtonCollider && m_SaveButtonHoverTarget != null)
-            {
-                m_SaveButtonHoverTarget.localScale = isHovered
-                    ? m_SaveButtonBaseScale * m_HoverScale
-                    : m_SaveButtonBaseScale;
-            }
-            else if (buttonCollider == m_CloseButtonCollider && m_CloseButtonHoverTarget != null)
-            {
-                m_CloseButtonHoverTarget.localScale = isHovered
-                    ? m_CloseButtonBaseScale * m_HoverScale
-                    : m_CloseButtonBaseScale;
-            }
-        }
-
-        /// <summary>
-        /// Apply the configured panel size without accumulating scale changes
-        /// </summary>
-        private void ApplyPanelScale()
-        {
-            transform.localScale = m_InitialLocalScale * m_SizeMultiplier;
-        }
-
-        /// <summary>
-        /// Handle a press on a Markov drawing panel button
-        /// </summary>
-        /// <param name="buttonCollider">The collider of the pressed button.</param>
-        public void OnButtonPressed(Collider buttonCollider)
-        {
-            if (buttonCollider != m_SaveButtonCollider &&
-                buttonCollider != m_CloseButtonCollider)
+            if (buttonCollider == null)
             {
                 return;
             }
-            s_IsOpen = false;
-            if (buttonCollider == m_CloseButtonCollider)
+
+            if (buttonCollider == m_SaveButtonCollider)
             {
-                MarkovPenDrawingFreepaint.RestorePaintPointListsFromBackup();
+                ApplyHoverScale(m_SaveButtonHoverTarget, m_SaveButtonBaseScale, isHovered);
             }
-            else if (buttonCollider == m_SaveButtonCollider)
+            else if (buttonCollider == m_CloseButtonCollider)
             {
-                m_IsSaved = true;
+                ApplyHoverScale(m_CloseButtonHoverTarget, m_CloseButtonBaseScale, isHovered);
+            }
+        }
+
+        /// @brief Apply the hovered or base scale to a button hover target
+        /// @param hoverTarget The transform to scale.
+        /// @param baseScale The unhovered local scale of the transform.
+        /// @param isHovered True when the button is hovered.
+        private void ApplyHoverScale(Transform hoverTarget, Vector3 baseScale, bool isHovered)
+        {
+            if (hoverTarget == null)
+            {
+                return;
             }
 
-            if (PointerManager.m_Instance != null)
-            {
-                PointerManager.m_Instance.EnableLine(false);
-                PointerManager.m_Instance.PointerPressure = 0.0f;
-                PointerManager.m_Instance.EatLineEnabledInput();
-            }
+            hoverTarget.localScale = isHovered ? baseScale * m_HoverScale : baseScale;
+        }
 
-            MarkovPenSketchMemoryScript.DeleteNewMarkovStrokes();
-
-            if (PanelManager.m_Instance != null)
-            {
-                PanelManager.m_Instance.HidePanel(Type);
-            }
+        /// @brief Apply the configured panel size without accumulating scale changes
+        private void ApplyPanelScale()
+        {
+            transform.localScale = m_InitialLocalScale * m_SizeMultiplier;
         }
     }
 }
