@@ -95,6 +95,17 @@ namespace TiltBrush
             }
 
             /// <summary>
+            /// Finalizes the Markov chain.
+            /// </summary>
+            /// <remarks>
+            /// Releases nothing, because the class holds no unmanaged resources.
+            /// The finalizer mirrors the destructor of the Inkscape plugin.
+            /// </remarks>
+            ~MarkovChain()
+            {
+            }
+
+            /// <summary>
             /// Gets the number of states in the Markov chain.
             /// </summary>
             public int StateCount => m_JumpTable.Length;
