@@ -40,11 +40,6 @@ namespace TiltBrush
             /// </summary>
             /// <param name="exampleMapping">The example mapping used to learn transition probabilities.</param>
             /// <param name="randomness">The non-negative factor controlling the jump probability scale.</param>
-            /// <remarks>
-            /// Requires the association window distance calculation from MPPFO-287.
-            /// Until that dependency is integrated, constructing a valid chain throws
-            /// a NotImplementedException when building the jump table.
-            /// </remarks>
             /// <exception cref="ArgumentNullException">
             /// The example mapping is null.
             /// </exception>
@@ -53,9 +48,6 @@ namespace TiltBrush
             /// </exception>
             /// <exception cref="ArgumentOutOfRangeException">
             /// The randomness factor is negative or not finite.
-            /// </exception>
-            /// <exception cref="NotImplementedException">
-            /// The distance calculation from MPPFO-287 is not yet integrated.
             /// </exception>
             public MarkovChain(ExampleMapping exampleMapping, double randomness = 1.0)
             {
@@ -222,12 +214,6 @@ namespace TiltBrush
             /// <param name="meanDistanceCap">The maximum allowed mean distance.</param>
             /// <param name="randomness">The factor controlling the jump probability scale.</param>
             /// <returns>The normalized cumulative jump probabilities.</returns>
-            /// <remarks>
-            /// Requires the distance calculation from MPPFO-287 to compare windows.
-            /// </remarks>
-            /// <exception cref="NotImplementedException">
-            /// The distance calculation from MPPFO-287 is not yet integrated.
-            /// </exception>
             private static double[] BuildJumpRow(
                 Vector2[][] windows,
                 int reference,
@@ -239,8 +225,7 @@ namespace TiltBrush
 
                 for (int candidate = 0; candidate < row.Length; candidate++)
                 {
-                    // TODO (MPPFO-287): Call the shared distance method once it is available.
-                    double distance = ComputeWindowDistancePlaceholder(
+                    double distance = ComputeDistance(
                         windows[reference], windows[candidate]);
 
                     row[candidate] = distance;
@@ -303,24 +288,48 @@ namespace TiltBrush
             }
 
             /// <summary>
-            /// Marks the pending distance calculation between two association windows.
+            /// Computes the mean distance between two association windows.
             /// </summary>
-            /// <param name="reference">The first association window.</param>
-            /// <param name="candidate">The second association window.</param>
-            /// <returns>The average Euclidean distance between corresponding associations once implemented.</returns>
+            /// <param name="firstWindow">The first association window.</param>
+            /// <param name="secondWindow">The second association window.</param>
+            /// <returns>The average Euclidean distance between corresponding associations.</returns>
             /// <remarks>
-            /// TODO (MPPFO-287): Replace calls to this placeholder with the shared
-            /// distance method and remove this placeholder after integration.
-            /// The distance calculation is intentionally not implemented in MPPFO-266.
+            /// Sums the Euclidean distances of corresponding associations
+            /// and divides the sum by the window size.
             /// </remarks>
-            /// <exception cref="NotImplementedException">
-            /// The shared distance method is not yet integrated.
+            /// <exception cref="ArgumentNullException">
+            /// A window is null.
             /// </exception>
-            private static double ComputeWindowDistancePlaceholder(
-                Vector2[] reference, Vector2[] candidate)
+            /// <exception cref="ArgumentException">
+            /// The windows are empty or differ in size.
+            /// </exception>
+            private static double ComputeDistance(Vector2[] firstWindow, Vector2[] secondWindow)
             {
-                throw new NotImplementedException(
-                    "Requires the association window distance calculation from MPPFO-287.");
+                if (firstWindow == null)
+                {
+                    throw new ArgumentNullException(nameof(firstWindow));
+                }
+
+                if (secondWindow == null)
+                {
+                    throw new ArgumentNullException(nameof(secondWindow));
+                }
+
+                if (firstWindow.Length == 0 || firstWindow.Length != secondWindow.Length)
+                {
+                    throw new ArgumentException(
+                        "The windows must be non-empty and of equal size.",
+                        nameof(secondWindow));
+                }
+
+                double sum = 0;
+
+                for (int i = 0; i < firstWindow.Length; ++i)
+                {
+                    sum += (firstWindow[i] - secondWindow[i]).magnitude;
+                }
+
+                return sum / firstWindow.Length;
             }
 
             /// <summary>
