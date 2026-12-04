@@ -97,12 +97,10 @@ namespace TiltBrush
             /// <summary>
             /// Finalizes the Markov chain.
             /// </summary>
-            /// <remarks>
-            /// Releases nothing, because the class holds no unmanaged resources.
-            /// The finalizer mirrors the destructor of the Inkscape plugin.
-            /// </remarks>
             ~MarkovChain()
             {
+                // Nothing to release, because the class holds no unmanaged resources.
+                // Mirrors the destructor of the Inkscape plugin.
             }
 
             /// <summary>
