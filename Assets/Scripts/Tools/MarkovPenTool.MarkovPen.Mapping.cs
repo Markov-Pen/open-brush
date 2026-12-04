@@ -215,19 +215,22 @@ namespace TiltBrush
             }
 
             /// <summary>
-            /// Retrieves the cyclic window of associations around an index.
+            /// Retrieves the window of associations around a center association.
             /// </summary>
             ///
             /// <remarks>
-            /// Fills the window symmetrically around the association at the index
-            /// and wraps around the mapping with modulo arithmetic.
-            /// Corrects the arc length by the period length
-            /// for every revolution around the mapping.
-            /// The period is the arc length from the first to the last association
-            /// plus the offset across the seam.
+            /// Fills the window symmetrically around the association at the
+            /// center index. The mapping is cyclic: Positions before the first
+            /// association continue at the end of the mapping, and positions
+            /// behind the last association continue at its start. The arc length
+            /// of such an association is shifted by the period length, which is
+            /// the arc length from the first to the last association plus the
+            /// offset across the seam.
+            /// The mapping needs at least as many associations as the window
+            /// size, so a position wraps around at most once.
             /// </remarks>
             ///
-            /// <param name="index">
+            /// <param name="center">
             /// The index of the association in the center of the window.
             /// </param>
             /// <param name="window">
@@ -238,64 +241,57 @@ namespace TiltBrush
             /// The window is null.
             /// </exception>
             /// <exception cref="ArgumentException">
-            /// The window is empty or has an even size.
+            /// The window has an even size.
             /// </exception>
             /// <exception cref="InvalidOperationException">
-            /// The mapping is empty.
+            /// The mapping has fewer associations than the window size.
             /// </exception>
-            public void RetrieveAssociationWindow(int index, Vector2[] window)
+            public void RetrieveAssociationWindow(int center, Vector2[] window)
             {
                 if (window == null)
                 {
                     throw new ArgumentNullException(nameof(window));
                 }
 
-                if (window.Length == 0 || window.Length % 2 == 0)
+                if (window.Length % 2 == 0)
                 {
                     throw new ArgumentException("The window size must be odd.", nameof(window));
                 }
 
-                if (m_Mapping.Count == 0 || m_OffsetsAlongBasePath.Count == 0)
+                if (m_Mapping.Count < window.Length)
                 {
-                    throw new InvalidOperationException("The mapping is empty.");
+                    throw new InvalidOperationException(
+                        "The mapping needs at least as many associations as the window size.");
                 }
 
-                int size = m_Mapping.Count;
-                int radius = window.Length / 2;
+                int halfWidth = window.Length / 2;
+
+                // Arc length of one full revolution around the cyclic mapping.
                 float period =
-                    m_Mapping[size - 1].x - m_Mapping[0].x + m_OffsetsAlongBasePath[0];
+                    m_Mapping[m_Mapping.Count - 1].x - m_Mapping[0].x + m_OffsetsAlongBasePath[0];
 
                 for (int i = 0; i < window.Length; ++i)
                 {
-                    int unwrappedIndex = index + i - radius;
-                    int revolution = FloorDivide(unwrappedIndex, size);
+                    // Position of the association in the mapping.
+                    int position = center - halfWidth + i;
 
-                    var association = m_Mapping[unwrappedIndex - revolution * size];
-                    association.x += revolution * period;
-
-                    window[i] = association;
+                    if (position < 0)
+                    {
+                        // Before the first association: Continue at the end, one period earlier.
+                        window[i] = m_Mapping[position + m_Mapping.Count];
+                        window[i].x -= period;
+                    }
+                    else if (position >= m_Mapping.Count)
+                    {
+                        // Behind the last association: Continue at the start, one period later.
+                        window[i] = m_Mapping[position - m_Mapping.Count];
+                        window[i].x += period;
+                    }
+                    else
+                    {
+                        window[i] = m_Mapping[position];
+                    }
                 }
-            }
-
-            /// <summary>
-            /// Divides two integers and rounds the quotient towards negative infinity.
-            /// </summary>
-            ///
-            /// <param name="dividend">
-            /// The number to be divided.
-            /// </param>
-            /// <param name="divisor">
-            /// The positive number to divide by.
-            /// </param>
-            ///
-            /// <returns>
-            /// The largest integer not greater than the exact quotient.
-            /// </returns>
-            private static int FloorDivide(int dividend, int divisor)
-            {
-                int quotient = dividend / divisor;
-
-                return dividend % divisor < 0 ? quotient - 1 : quotient;
             }
 
             /// <summary>
