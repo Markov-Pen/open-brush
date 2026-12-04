@@ -292,11 +292,7 @@ namespace TiltBrush
             /// </summary>
             /// <param name="firstWindow">The first association window.</param>
             /// <param name="secondWindow">The second association window.</param>
-            /// <returns>The average Euclidean distance between corresponding associations.</returns>
-            /// <remarks>
-            /// Sums the Euclidean distances of corresponding associations
-            /// and divides the sum by the window size.
-            /// </remarks>
+            /// <returns>The mean distance between corresponding associations.</returns>
             /// <exception cref="ArgumentNullException">
             /// A window is null.
             /// </exception>
@@ -315,18 +311,22 @@ namespace TiltBrush
                     throw new ArgumentNullException(nameof(secondWindow));
                 }
 
-                if (firstWindow.Length == 0 || firstWindow.Length != secondWindow.Length)
+                if (firstWindow.Length == 0)
+                {
+                    throw new ArgumentException("The windows must not be empty.", nameof(firstWindow));
+                }
+
+                if (firstWindow.Length != secondWindow.Length)
                 {
                     throw new ArgumentException(
-                        "The windows must be non-empty and of equal size.",
-                        nameof(secondWindow));
+                        "The windows must be of equal size.", nameof(secondWindow));
                 }
 
                 double sum = 0;
 
                 for (int i = 0; i < firstWindow.Length; ++i)
                 {
-                    sum += (firstWindow[i] - secondWindow[i]).magnitude;
+                    sum += Vector2.Distance(firstWindow[i], secondWindow[i]);
                 }
 
                 return sum / firstWindow.Length;
