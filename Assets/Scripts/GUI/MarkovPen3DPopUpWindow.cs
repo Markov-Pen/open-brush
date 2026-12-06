@@ -1,4 +1,4 @@
-﻿// Copyright 2026 The Tilt Brush Authors
+﻿// Copyright 2026 Georgy Libov
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -12,31 +12,26 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+
 using UnityEngine;
+
 
 namespace TiltBrush
 {
     /// <summary>
-    /// Manages the 3D Markov Pen popup and its settings.
+    /// Manages the 2D Markov Pen popup and drawing panel.
     /// </summary>
-    public class MarkovPen3DPopUpWindow : OptionsPopUpWindow
+    public class MarkovPen3DPopUpWindow : MarkovPenPopUpWindow
     {
-        /// <summary>
-        /// Returns to the Markov Pen selection popup.
-        /// </summary>
-        public void BackToOptions()
-        {
-            MarkovPenPopUpSwitcher.Switch(
-                this,
-                SketchControlsScript.GlobalCommands.MarkovPenOptions);
-        }
 
-        /// <summary>
-        /// Closes the 3D Markov Pen popup.
-        /// </summary>
-        public void HandleOKButton()
-        {
-            RequestClose(true);
-        }
+
+
     }
+
+
+
+
+
+
+
 }

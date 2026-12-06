@@ -54,7 +54,6 @@ namespace TiltBrush
             s_IsOpen = true;
 
             ApplyPanelScale();
-            MarkovPenDrawingFreepaint.OnPanelOpened();
         }
         public void UpdateDirectionIndicator(Ray ray)
         {
@@ -108,23 +107,6 @@ namespace TiltBrush
             base.OnDisablePanel();
 
             s_IsOpen = false;
-
-            MarkovPenDrawingFreepaint.OnPanelClosed();
-
-            List<Vector3> baseCurvePoints = MarkovPenDrawingFreepaint.BaseCurvePoints;
-            List<Vector3> styleCurvePoints = MarkovPenDrawingFreepaint.StyleCurvePoints;
-
-            if (baseCurvePoints.Count == 0 || styleCurvePoints.Count == 0)
-            {
-                return;
-            }
-
-            MarkovPenTool.CreateMarkovPen(baseCurvePoints, styleCurvePoints);
-
-            if (SketchSurfacePanel.m_Instance != null)
-            {
-                SketchSurfacePanel.m_Instance.EnableSpecificTool(BaseTool.ToolType.MarkovPenTool);
-            }
         }
 
         /// @brief Stop the panel painting override before the panel is hidden
