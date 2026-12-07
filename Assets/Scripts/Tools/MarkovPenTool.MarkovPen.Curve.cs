@@ -43,6 +43,12 @@ namespace TiltBrush
             protected List<Vector3> m_ControlPoints = new();
 
             /// <summary>
+            /// Gets the latest accepted control point.
+            /// Call AddControlPoint at least once before reading this property.
+            /// </summary>
+            public Vector3 LatestControlPoint => m_ControlPoints[^1];
+
+            /// <summary>
             /// The previous input cached for Elasticurve smoothing 
             /// </summary>
             private Vector3 m_LastInput = Vector3.zero;
@@ -555,7 +561,7 @@ namespace TiltBrush
             /// 
             /// <param name="v"> 
             /// The original vector
-            /// <param>
+            /// </param>
             /// 
             /// <returns>
             /// A vector that corresponds to the original vector 
