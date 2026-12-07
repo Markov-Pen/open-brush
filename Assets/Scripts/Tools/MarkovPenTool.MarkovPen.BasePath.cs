@@ -45,7 +45,7 @@ namespace TiltBrush
 
             /// <summary> 
             /// The list of smooth normals for each knot
-            /// <summary>
+            /// </summary>
             private readonly List<Vector3> m_SmoothNormals = new();
 
             /// <summary> 
@@ -210,7 +210,7 @@ namespace TiltBrush
             /// Compute smoothed tangent vector at given index
             /// </summary>
             /// 
-            /// <param name="l">
+            /// <param name="index">
             /// The knot index starting from 0
             /// </param>
             /// 

@@ -98,7 +98,6 @@ namespace TiltBrush
             {
                 m_LastPointer = pointers[0];
 
-
                 PointerManager.m_Instance.SetPointerTransform(
                     InputManager.ControllerName.Brush,
                     m_LastPointer.Item1,
@@ -122,7 +121,6 @@ namespace TiltBrush
         /// </returns>
         protected override (Vector3, Quaternion) GetPointerPosition()
         {
-
             if (m_MarkovPen == null) return base.GetPointerPosition();
 
             return (m_LastPointer.Item1, m_LastPointer.Item2);

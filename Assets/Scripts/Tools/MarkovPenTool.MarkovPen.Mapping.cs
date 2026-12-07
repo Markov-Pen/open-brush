@@ -32,7 +32,7 @@ namespace TiltBrush
             protected BasePath m_BasePath;
             /// <summary> 
             /// The style curve
-            /// <summary>
+            /// </summary>
             protected Curve m_StyleCurve;
 
             /// <summary>
@@ -81,7 +81,9 @@ namespace TiltBrush
             /// </summary>
             /// 
             /// <param name="index">
-            /// The index of the association to retrieve</param>
+            /// The index of the association to retrieve
+            /// </param>
+            ///
             /// <returns>
             /// A Vector2 representing the association (x = arc length position, y = offset)
             /// </returns>
@@ -102,13 +104,18 @@ namespace TiltBrush
         /// </remarks>
         public class ExampleMapping : Mapping
         {
-            /// @brief Default sampling interval
+            /// <summary>
+            /// Default sampling interval
+            /// </summary>
             private const float k_SamplingInterval = 0.025f;
-            /// @brief Actual sampling interval
+            /// <summary>
+            /// Actual sampling interval
+            /// </summary>
             private float m_SamplingInterval = k_SamplingInterval;
 
-            /// @brief Offsets between each projection point on the base path
-            /// and its predecessor
+            /// <summary>
+            /// Offsets between each projection point on the base path and its predecessor
+            /// </summary>
             private List<float> m_OffsetsAlongBasePath;
 
             /// <summary>

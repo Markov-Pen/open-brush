@@ -1,12 +1,31 @@
-﻿using UnityEngine;
+﻿// Copyright 2026 Georgy Libov
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+using UnityEngine;
 
 namespace TiltBrush
 {
-    /// @brief Handles a button with separate normal-press and long-press behaviour
+    /// <summary>
+    /// Handles a button with separate normal-press and long-press behaviour
+    /// </summary>
+    /// <remarks>
     /// A normal press activates the configured Markov tool without opening a panel.
     /// A long press activates the configured long-press tool and toggles the assigned panel.
+    /// </remarks>
     public class LongPressMarkovPenButton : BaseButton
     {
+        private const float k_MinDirectionSqrMagnitude = 0.001f;
+
         [SerializeField] private float m_LongPressDuration = 0.3f;
 
         [Header("Normal Press")]
@@ -28,13 +47,12 @@ namespace TiltBrush
         [SerializeField] private bool m_UseHeadRotationForPanel = true;
         [SerializeField] private Vector3 m_PanelRotationOffsetEulers = Vector3.zero;
 
-        private const float k_MinDirectionSqrMagnitude = 0.001f;
-
         private float m_PressTimer;
         private bool m_HasLongPressTriggered;
-        private bool m_WasLongPressPanelOpen;
 
-        /// @brief Initialize button state and subscribes to tool-change notifications
+        /// <summary>
+        /// Initialize button state and subscribes to tool-change notifications
+        /// </summary>
         protected override void Awake()
         {
             base.Awake();
@@ -42,10 +60,11 @@ namespace TiltBrush
             App.Switchboard.ToolChanged += UpdateVisuals;
 
             m_HoldFocus = false;
-            m_WasLongPressPanelOpen = IsLongPressPanelOpen();
         }
 
-        /// @brief Remove event subscriptions before the button is destroyed
+        /// <summary>
+        /// Remove event subscriptions before the button is destroyed
+        /// </summary>
         protected override void OnDestroy()
         {
             App.Switchboard.ToolChanged -= UpdateVisuals;
@@ -53,22 +72,18 @@ namespace TiltBrush
             base.OnDestroy();
         }
 
-        /// @brief Update the button selection when the long-press panel opens or closes
+        /// <summary>
+        /// Update the button selection when the long-press panel opens or closes
+        /// </summary>
         private void Update()
         {
-            bool isLongPressPanelOpen = IsLongPressPanelOpen();
-
-            if (m_WasLongPressPanelOpen == isLongPressPanelOpen)
-            {
-                return;
-            }
-
-            m_WasLongPressPanelOpen = isLongPressPanelOpen;
             RefreshSelectionVisuals();
         }
 
-        /// @brief Start a button press and reset long-press tracking
-        /// @param raycastHitInfo The raycast hit information for the interaction.
+        /// <summary>
+        /// Start a button press and reset long-press tracking
+        /// </summary>
+        /// <param name="raycastHitInfo">The raycast hit information for the interaction.</param>
         public override void ButtonPressed(RaycastHit raycastHitInfo)
         {
             if (!IsAvailable())
@@ -82,12 +97,13 @@ namespace TiltBrush
                 m_HoverBoxColliderGrow);
 
             m_CurrentButtonState = ButtonState.Held;
-            m_PressTimer = 0.0f;
-            m_HasLongPressTriggered = false;
+            ResetLongPressTracking();
         }
 
-        /// @brief Track a held button press and triggers the long-press action when required
-        /// @param raycastHitInfo The raycast hit information for the interaction.
+        /// <summary>
+        /// Track a held button press and triggers the long-press action when required
+        /// </summary>
+        /// <param name="raycastHitInfo">The raycast hit information for the interaction.</param>
         public override void ButtonHeld(RaycastHit raycastHitInfo)
         {
             if (m_CurrentButtonState != ButtonState.Held ||
@@ -105,26 +121,26 @@ namespace TiltBrush
 
             m_HasLongPressTriggered = true;
 
-            if (TryActivateTool(m_LongPressTool))
+            if (TryGetSketchSurfacePanel(out SketchSurfacePanel sketchSurfacePanel))
             {
-                TryToggleLongPressPanel();
+                sketchSurfacePanel.EnableSpecificTool(m_LongPressTool);
+                ToggleLongPressPanel();
                 PlayPressedAudio();
             }
 
             SetButtonUntouched();
         }
 
-        /// @brief Activate or deactivates the normal-press tool when no long press was triggered
+        /// <summary>
+        /// Activate or deactivates the normal-press tool when no long press was triggered
+        /// </summary>
         public override void ButtonReleased()
         {
             if (m_HasLongPressTriggered)
             {
                 m_HasLongPressTriggered = false;
-                SetButtonUntouched();
-                return;
             }
-
-            if (TryToggleNormalPressTool())
+            else if (TryToggleNormalPressTool())
             {
                 RefreshSelectionVisuals();
                 PlayPressedAudio();
@@ -133,28 +149,9 @@ namespace TiltBrush
             SetButtonUntouched();
         }
 
-        /// @brief Try to toggle the configured normal-press tool
-        /// @return True if the tool state was changed successfully.
-        private bool TryToggleNormalPressTool()
-        {
-            if (SketchSurfacePanel.m_Instance == null)
-            {
-                Debug.LogError(
-                    "LongPressMarkovPenButton: SketchSurfacePanel instance is null.");
-                return false;
-            }
-
-            if (IsNormalPressToolActive())
-            {
-                SketchSurfacePanel.m_Instance.DisableSpecificTool(m_NormalPressTool);
-                return true;
-            }
-
-            SketchSurfacePanel.m_Instance.EnableSpecificTool(m_NormalPressTool);
-            return true;
-        }
-
-        /// @brief Update the button appearance when the controller starts hovering over it
+        /// <summary>
+        /// Update the button appearance when the controller starts hovering over it
+        /// </summary>
         public override void GainFocus()
         {
             if (!IsAvailable())
@@ -175,24 +172,52 @@ namespace TiltBrush
             m_CurrentButtonState = ButtonState.Hover;
             SetDescriptionActive(true);
 
-            m_PressTimer = 0.0f;
-            m_HasLongPressTriggered = false;
+            ResetLongPressTracking();
         }
 
-        /// @brief Update the base button visuals and refreshes the selected state
+        /// <summary>
+        /// Update the base button visuals and refreshes the selected state
+        /// </summary>
         public override void UpdateVisuals()
         {
             base.UpdateVisuals();
             RefreshSelectionVisuals();
         }
 
+        /// @brief Reset the long-press timer and trigger state
+        private void ResetLongPressTracking()
+        {
+            m_PressTimer = 0.0f;
+            m_HasLongPressTriggered = false;
+        }
+
+        /// <summary>
+        /// Try to toggle the configured normal-press tool
+        /// </summary>
+        /// <returns>True if the tool state was changed successfully.</returns>
+        private bool TryToggleNormalPressTool()
+        {
+            if (!TryGetSketchSurfacePanel(out SketchSurfacePanel sketchSurfacePanel))
+            {
+                return false;
+            }
+
+            if (IsNormalPressToolActive())
+            {
+                sketchSurfacePanel.DisableSpecificTool(m_NormalPressTool);
+            }
+            else
+            {
+                sketchSurfacePanel.EnableSpecificTool(m_NormalPressTool);
+            }
+
+            return true;
+        }
+
         /// @brief Update the activated visual state based on the active tool and panel state
         private void RefreshSelectionVisuals()
         {
-            bool isNormalPressToolActive = IsNormalPressToolActive();
-            bool isLongPressPanelOpen = IsLongPressPanelOpen();
-            bool isButtonSelected =
-                isNormalPressToolActive || isLongPressPanelOpen;
+            bool isButtonSelected = IsNormalPressToolActive() || IsLongPressPanelOpen();
 
             if (m_ToggleActive == isButtonSelected)
             {
@@ -203,46 +228,45 @@ namespace TiltBrush
             SetButtonActivated(isButtonSelected);
         }
 
-        /// @brief Check whether the normal-press tool is currently active
-        /// @return True if the configured normal-press tool is active.
+        /// <summary>
+        /// Check whether the normal-press tool is currently active
+        /// </summary>
+        /// <returns>True if the configured normal-press tool is active.</returns>
         private bool IsNormalPressToolActive()
         {
-            if (SketchSurfacePanel.m_Instance == null)
-            {
-                return false;
-            }
-
-            return SketchSurfacePanel.m_Instance.GetCurrentToolType() ==
-                m_NormalPressTool;
+            return SketchSurfacePanel.m_Instance != null &&
+                SketchSurfacePanel.m_Instance.GetCurrentToolType() == m_NormalPressTool;
         }
 
-        /// @brief Check whether the configured long-press panel is currently open
-        /// @return True if the configured long-press panel is open.
+        /// <summary>
+        /// Check whether the configured long-press panel is currently open
+        /// </summary>
+        /// <returns>True if the configured long-press panel is open.</returns>
         private bool IsLongPressPanelOpen()
         {
             return PanelManager.m_Instance != null &&
                 PanelManager.m_Instance.IsPanelOpen(m_LongPressPanelType);
         }
 
-        /// @brief Try to activate the specified tool
-        /// @param toolType The tool type to activate.
-        /// @return True if the tool was activated successfully.
-        private bool TryActivateTool(BaseTool.ToolType toolType)
+        /// @brief Try to get the active sketch surface panel and log an error if it is missing
+        /// @param sketchSurfacePanel The active sketch surface panel.
+        /// @return True if a sketch surface panel instance exists.
+        private static bool TryGetSketchSurfacePanel(out SketchSurfacePanel sketchSurfacePanel)
         {
-            if (SketchSurfacePanel.m_Instance == null)
+            sketchSurfacePanel = SketchSurfacePanel.m_Instance;
+
+            if (sketchSurfacePanel != null)
             {
-                Debug.LogError(
-                    "LongPressMarkovPenButton: SketchSurfacePanel instance is null.");
-                return false;
+                return true;
             }
 
-            SketchSurfacePanel.m_Instance.EnableSpecificTool(toolType);
-            return true;
+            Debug.LogError("LongPressMarkovPenButton: SketchSurfacePanel instance is null.");
+            return false;
         }
 
-        /// @brief Try to open or close the configured long-press panel
-        /// @return True if the panel action was completed successfully.
-        private bool TryToggleLongPressPanel()
+        /// @brief Open or close the configured long-press panel
+        /// When m_AlwaysSpawnPanel is set, the panel is always respawned at the button.
+        private void ToggleLongPressPanel()
         {
             if (PanelManager.m_Instance == null ||
                 SketchControlsScript.m_Instance == null)
@@ -250,45 +274,33 @@ namespace TiltBrush
                 Debug.LogError(
                     "LongPressMarkovPenButton: PanelManager or " +
                     "SketchControlsScript instance is null.");
-                return false;
+                return;
             }
 
-            if (m_AlwaysSpawnPanel)
+            bool isPanelOpen = IsLongPressPanelOpen();
+
+            if (m_AlwaysSpawnPanel || isPanelOpen)
             {
                 PanelManager.m_Instance.DismissNonCorePanel(m_LongPressPanelType);
-                OpenLongPressPanel();
-
-                m_WasLongPressPanelOpen = true;
-                RefreshSelectionVisuals();
-                return true;
             }
 
-            if (IsLongPressPanelOpen())
+            if (m_AlwaysSpawnPanel || !isPanelOpen)
             {
-                PanelManager.m_Instance.DismissNonCorePanel(m_LongPressPanelType);
-                m_WasLongPressPanelOpen = false;
-            }
-            else
-            {
-                OpenLongPressPanel();
-                m_WasLongPressPanelOpen = true;
+                SketchControlsScript.m_Instance.OpenPanelOfType(
+                    m_LongPressPanelType,
+                    GetLongPressPanelSpawnTransform());
             }
 
             RefreshSelectionVisuals();
-            return true;
         }
 
-        /// @brief Open the configured long-press panel at the custom spawn transform
-        private void OpenLongPressPanel()
-        {
-            SketchControlsScript.m_Instance.OpenPanelOfType(
-                m_LongPressPanelType,
-                GetLongPressPanelSpawnTransform());
-        }
-
-        /// @brief Build a panel spawn transform to the right of this left-controller button
+        /// <summary>
+        /// Build a panel spawn transform to the right of this left-controller button
+        /// </summary>
+        /// <remarks>
         /// The panel rotation follows the user's full head direction, including looking down/up.
-        /// @return The transform used by SketchControlsScript.OpenPanelOfType.
+        /// </remarks>
+        /// <returns>The transform used by SketchControlsScript.OpenPanelOfType.</returns>
         private TrTransform GetLongPressPanelSpawnTransform()
         {
             Transform headTransform = ViewpointScript.Head;
@@ -298,23 +310,8 @@ namespace TiltBrush
                 return TrTransform.FromTransform(transform);
             }
 
-            Vector3 userRight = headTransform.right;
-
-            if (userRight.sqrMagnitude < k_MinDirectionSqrMagnitude)
-            {
-                userRight = transform.right;
-            }
-
-            userRight.Normalize();
-
-            Vector3 userForward = headTransform.forward;
-
-            if (userForward.sqrMagnitude < k_MinDirectionSqrMagnitude)
-            {
-                userForward = transform.forward;
-            }
-
-            userForward.Normalize();
+            Vector3 userRight = GetNormalizedDirection(headTransform.right, transform.right);
+            Vector3 userForward = GetNormalizedDirection(headTransform.forward, transform.forward);
 
             Vector3 panelPosition =
                 transform.position +
@@ -322,37 +319,40 @@ namespace TiltBrush
                 userForward * m_PanelForwardOffsetFromLeftController +
                 Vector3.up * m_PanelUpOffsetFromLeftController;
 
-            Quaternion panelRotation = transform.rotation;
-
-            if (m_UseHeadRotationForPanel)
-            {
-                panelRotation = Quaternion.LookRotation(
-                    userForward,
-                    headTransform.up);
-            }
+            Quaternion panelRotation = m_UseHeadRotationForPanel
+                ? Quaternion.LookRotation(userForward, headTransform.up)
+                : transform.rotation;
 
             panelRotation *= Quaternion.Euler(m_PanelRotationOffsetEulers);
 
-            TrTransform panelSpawnTransform = TrTransform.FromTransform(transform);
-            panelSpawnTransform.translation = panelPosition;
-            panelSpawnTransform.rotation = panelRotation;
-            panelSpawnTransform.scale = 1.0f;
-
-            return panelSpawnTransform;
+            return TrTransform.TRS(panelPosition, panelRotation, 1.0f);
         }
 
-        /// @brief Play the configured pressed audio feedback
+        /// @brief Normalize a direction, falling back to another direction if it is too short
+        /// @param direction The preferred direction.
+        /// @param fallbackDirection The direction used when the preferred direction is degenerate.
+        /// @return The normalized direction.
+        private static Vector3 GetNormalizedDirection(Vector3 direction, Vector3 fallbackDirection)
+        {
+            return direction.sqrMagnitude < k_MinDirectionSqrMagnitude
+                ? fallbackDirection.normalized
+                : direction.normalized;
+        }
+
+        /// <summary>
+        /// Play the configured pressed audio feedback
+        /// </summary>
         private void PlayPressedAudio()
         {
-            if (!m_ButtonHasPressedAudio)
+            if (m_ButtonHasPressedAudio)
             {
-                return;
+                AudioManager.m_Instance.ItemSelect(transform.position);
             }
-
-            AudioManager.m_Instance.ItemSelect(transform.position);
         }
 
-        /// @brief Resets the button to its untouched visual state
+        /// <summary>
+        /// Resets the button to its untouched visual state
+        /// </summary>
         private void SetButtonUntouched()
         {
             m_CurrentButtonState = ButtonState.Untouched;
