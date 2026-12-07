@@ -21,7 +21,6 @@ using Vector3 = UnityEngine.Vector3;
 namespace TiltBrush
 {
     public partial class MarkovPen
-
     {
         /// <summary>
         /// Represents the base path of a Markov Pen
