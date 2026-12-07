@@ -1,12 +1,29 @@
-﻿using System.Collections.Generic;
+﻿// Copyright 2026 Georgy Libov
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+using System.Collections.Generic;
 using OpenBrush.Multiplayer;
 using UnityEngine;
 
 namespace TiltBrush
 {
-    /// @brief Provides a Markov drawing tool that paints only on the Markov drawing panel
+    /// <summary>
+    /// Provides a Markov drawing tool that paints only on the Markov drawing panel
+    /// </summary>
+    /// <remarks>
     /// Stores drawn points, separates base curve and style curve points, and manages
     /// pointer state while the drawing panel is active.
+    /// </remarks>
     public class MarkovPenDrawingFreepaint : FreePaintTool
     {
         /// @brief Progress of the Markov drawing on the drawing panel
@@ -28,6 +45,12 @@ namespace TiltBrush
         [SerializeField, Min(0.0f)] private float m_DirectionIndicatorPanelOffset = 0.03f;
         [SerializeField, Min(0.0f)] private float m_DirectionIndicatorControllerOffset = 0.02f;
 
+        // Initial responsiveness for live style smoothing; 1 disables smoothing.
+        private const float k_StyleResponsiveness = 0.5f;
+
+        // Preserve the curve's input history between frames of the active stroke.
+        private MarkovPen.Curve m_StyleSmoothingCurve;
+
         private static readonly List<Vector3> s_ControlPoints = new();
         private static readonly List<Vector3> s_BaseCurvePoints = new();
         private static readonly List<Vector3> s_StyleCurvePoints = new();
@@ -48,25 +71,39 @@ namespace TiltBrush
         private static bool s_IsWaitingForFirstTriggerRelease;
         private static bool s_HasSavedPointerColor;
 
-        /// @brief Get all active points drawn on the Markov drawing panel
+        /// <summary>
+        /// Get all active points drawn on the Markov drawing panel
+        /// </summary>
         public static IReadOnlyList<Vector3> ControlPoints => s_ControlPoints;
 
-        /// @brief Get all active points belonging to the base curve
+        /// <summary>
+        /// Get all active points belonging to the base curve
+        /// </summary>
         public static List<Vector3> BaseCurvePoints => s_BaseCurvePoints;
 
-        /// @brief Get all active points belonging to the style curve
+        /// <summary>
+        /// Get all active points belonging to the style curve
+        /// </summary>
         public static List<Vector3> StyleCurvePoints => s_StyleCurvePoints;
 
-        /// @brief Get the backed-up drawing points from the last saved Markov drawing
+        /// <summary>
+        /// Get the backed-up drawing points from the last saved Markov drawing
+        /// </summary>
         public static IReadOnlyList<Vector3> BackupControlPoints => s_BackupControlPoints;
 
-        /// @brief Get the backed-up base curve points from the last saved Markov drawing
+        /// <summary>
+        /// Get the backed-up base curve points from the last saved Markov drawing
+        /// </summary>
         public static IReadOnlyList<Vector3> BackupBaseCurvePoints => s_BackupBaseCurvePoints;
 
-        /// @brief Get the backed-up style curve points from the last saved Markov drawing
+        /// <summary>
+        /// Get the backed-up style curve points from the last saved Markov drawing
+        /// </summary>
         public static IReadOnlyList<Vector3> BackupStyleCurvePoints => s_BackupStyleCurvePoints;
 
-        /// @brief Get whether the Markov drawing panel is currently open and available
+        /// <summary>
+        /// Get whether the Markov drawing panel is currently open and available
+        /// </summary>
         private static bool IsDrawingPanelOpen =>
             MarkovPenDrawingPanel.IsOpen &&
             MarkovPenDrawingPanel.Instance != null;
@@ -76,22 +113,35 @@ namespace TiltBrush
             s_DrawingState == DrawingState.DrawingBaseCurve ||
             s_DrawingState == DrawingState.DrawingStyleCurve;
 
-        /// @brief Update the tool and redirects painting input to the Markov drawing panel
+        /// <summary>
+        /// Update panel drawing and manage smoothing state for the style stroke.
+        /// </summary>
         public override void UpdateTool()
         {
             base.UpdateTool();
 
             if (!IsDrawingPanelOpen)
             {
+                m_StyleSmoothingCurve = null;
                 SetDirectionIndicatorActive(false);
                 return;
+            }
+
+            // Start each style stroke with fresh smoothing history.
+            if (s_DrawingState == DrawingState.Finished)
+            {
+                m_StyleSmoothingCurve = null;
             }
 
             ApplyMarkovPanelPaintingOverride();
         }
 
-        /// @brief Reset drawing state when the Markov drawing panel is opened
+        /// <summary>
+        /// Reset drawing state when the Markov drawing panel is opened
+        /// </summary>
+        /// <remarks>
         /// Clears active point lists and waits for the first trigger release before drawing is allowed.
+        /// </remarks>
         public static void OnPanelOpened()
         {
             ClearPaintPointLists();
@@ -112,7 +162,9 @@ namespace TiltBrush
             ResetPointer();
         }
 
-        /// @brief Copy the active point lists into the backup point lists
+        /// <summary>
+        /// Copy the active point lists into the backup point lists
+        /// </summary>
         public static void BackupPaintPointLists()
         {
             CopyPoints(s_ControlPoints, s_BackupControlPoints);
@@ -120,7 +172,9 @@ namespace TiltBrush
             CopyPoints(s_StyleCurvePoints, s_BackupStyleCurvePoints);
         }
 
-        /// @brief Restore the active point lists from the backup point lists
+        /// <summary>
+        /// Restore the active point lists from the backup point lists
+        /// </summary>
         public static void RestorePaintPointListsFromBackup()
         {
             CopyPoints(s_BackupControlPoints, s_ControlPoints);
@@ -128,7 +182,9 @@ namespace TiltBrush
             CopyPoints(s_BackupStyleCurvePoints, s_StyleCurvePoints);
         }
 
-        /// @brief Clear all active points stored for the Markov drawing panel
+        /// <summary>
+        /// Clear all active points stored for the Markov drawing panel
+        /// </summary>
         public static void ClearPaintPointLists()
         {
             s_ControlPoints.Clear();
@@ -214,7 +270,9 @@ namespace TiltBrush
             s_HiddenGuideLines.Clear();
         }
 
-        /// @brief Restore the pointer color active before Markov drawing started
+        /// <summary>
+        /// Restore the pointer color active before Markov drawing started
+        /// </summary>
         private static void RestorePointerColorIfNeeded()
         {
             PointerManager pointerManager = PointerManager.m_Instance;
@@ -453,9 +511,13 @@ namespace TiltBrush
             }
         }
 
-        /// @brief Override normal painting behavior while the Markov drawing panel is open
+        /// <summary>
+        /// Override normal painting behavior while the Markov drawing panel is open
+        /// </summary>
+        /// <remarks>
         /// Redirects the brush pointer onto panel colliders, handles button interaction,
         /// and stores points while painting is active.
+        /// </remarks>
         private void ApplyMarkovPanelPaintingOverride()
         {
             MarkovPenDrawingPanel drawingPanel = MarkovPenDrawingPanel.Instance;
@@ -513,16 +575,40 @@ namespace TiltBrush
                 return;
             }
 
-            pointerManager.SetPointerTransform(
-                InputManager.ControllerName.Brush,
-                drawingWorldPoint,
-                drawingPanel.transform.rotation);
-
             bool isPaintingActive =
                 m_brushTrigger &&
                 s_DrawingState != DrawingState.Finished &&
                 IsApplicationPaintingAllowed() &&
                 !IsViewOnlyMultiplayer();
+
+            // Apply Elasticurve smoothing while drawing the freehand style stroke.
+            if (isPaintingActive && s_DrawingState == DrawingState.DoneBaseCurve)
+            {
+                if (m_StyleSmoothingCurve == null)
+                {
+                    m_StyleSmoothingCurve =
+                        new MarkovPen.Curve(k_StyleResponsiveness);
+                }
+
+                // Feed the raw panel point into the existing smoothing algorithm.
+                m_StyleSmoothingCurve.AddControlPoint(panelPoint);
+
+                Vector3 smoothedPoint =
+                    m_StyleSmoothingCurve.LatestControlPoint;
+
+                // Rotate the panel-space correction into world space, preserving hit depth.
+                Vector3 panelOffset = smoothedPoint - (Vector3)panelPoint;
+                drawingWorldPoint +=
+                    drawingPanel.transform.rotation * panelOffset;
+
+                // Store the same position that the brush displays.
+                panelPoint = new Vector2(smoothedPoint.x, smoothedPoint.y);
+            }
+
+            pointerManager.SetPointerTransform(
+                InputManager.ControllerName.Brush,
+                drawingWorldPoint,
+                drawingPanel.transform.rotation);
 
             UpdateCurveState(isPaintingActive);
 

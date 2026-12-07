@@ -1,4 +1,4 @@
-// Copyright 2026 Marvin Link, Katrin Lang, Artur Meshalkin
+// Copyright 2026 Marvin Link, Katrin Lang
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -41,6 +41,12 @@ namespace TiltBrush
             /// The 3D positions of the knot points
             /// </summary>
             protected List<Vector3> m_ControlPoints = new();
+
+            /// <summary>
+            /// Gets the latest accepted control point.
+            /// Call AddControlPoint at least once before reading this property.
+            /// </summary>
+            public Vector3 LatestControlPoint => m_ControlPoints[^1];
 
             /// <summary>
             /// The previous input cached for Elasticurve smoothing 
@@ -147,6 +153,8 @@ namespace TiltBrush
                     m_LastInput,
                     controlPoint
                 };
+
+                // Elasticurve implementation
                 Vector3 interpolatedPoint = Interpolate(segment, m_Responsiveness);
 
                 m_LastInput = controlPoint;
@@ -553,7 +561,7 @@ namespace TiltBrush
             /// 
             /// <param name="v"> 
             /// The original vector
-            /// <param>
+            /// </param>
             /// 
             /// <returns>
             /// A vector that corresponds to the original vector 

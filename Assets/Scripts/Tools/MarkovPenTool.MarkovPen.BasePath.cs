@@ -1,4 +1,4 @@
-// Copyright 2026 Marvin Link, Katrin Lang, Artur Meshalkin
+// Copyright 2026 Marvin Link, Katrin Lang
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -44,7 +44,7 @@ namespace TiltBrush
 
             /// <summary> 
             /// The list of smooth normals for each knot
-            /// <summary>
+            /// </summary>
             private readonly List<Vector3> m_SmoothNormals = new();
 
             /// <summary> 
@@ -209,7 +209,7 @@ namespace TiltBrush
             /// Compute smoothed tangent vector at given index
             /// </summary>
             /// 
-            /// <param name="l">
+            /// <param name="index">
             /// The knot index starting from 0
             /// </param>
             /// 
@@ -274,7 +274,7 @@ namespace TiltBrush
             /// </returns>
             public List<float> Project(Vector3 toProject)
             {
-                List<float> projections = new List<float>();
+                List<float> projections = new();
 
                 // If the curve is a straight line, just project on that
                 if (m_ControlPoints.Count == 2)

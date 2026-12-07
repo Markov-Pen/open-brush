@@ -115,7 +115,7 @@ namespace TiltBrush
             TransformPanel = 12000,
             WhatsNewPanel = 20300,
             BlocksPromoPanel = 20301,
-            MarkovPenDrawingPanel = 99999,
+            MarkovPenDrawingPanel = 21000
         }
 
         private enum FixedTransitionState
