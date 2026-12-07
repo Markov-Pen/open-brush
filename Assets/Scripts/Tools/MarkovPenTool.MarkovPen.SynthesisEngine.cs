@@ -50,12 +50,14 @@ namespace TiltBrush
             public List<Tuple<Vector3, Quaternion>> Reconstruct(ExampleMapping exampleMapping, TargetMapping targetMapping)
             {
 
-                int index = (targetMapping.LastIndex + 1) % exampleMapping.Size();
+                int index = targetMapping.LastIndex;
 
                 List<Tuple<Vector3, Quaternion>> generatedPoints = new List<Tuple<Vector3, Quaternion>>();
 
                 while (true)
                 {
+                    index = (index + 1) % exampleMapping.Size();
+
                     Vector2 offsets = exampleMapping.GetOffsets(index);
 
                     if (!targetMapping.Apply(offsets, index))
@@ -66,32 +68,36 @@ namespace TiltBrush
                     Vector2 association = targetMapping.Last();
                     Tuple<Vector3, Vector3> endPoints = targetMapping.Inflate(association);
                     generatedPoints.Add(Tuple.Create(endPoints.Item2, Quaternion.identity));
-
-                    index = (index + 1) % exampleMapping.Size();
                 }
 
                 return generatedPoints;
             }
 
-            /// @brief Synthesize new stylization using the Markov chain model 
+            /// @brief Synthesize stylization using a Markov chain
             /// 
             /// Generates new control points along a target base path using
-            /// the next sample index retrieved from the Markov chain. 
+            /// random associations retrieved from the Markov chain. 
             /// 
-            /// @param markovChain The stochastic Markov chain model 
+            /// @param markovChain A stochastic Markov chain model 
             /// @param targetMapping The target mapping to populate 
-            /// @return A list of control points on the target style curve and their associated rotations
+            /// @return A list of control points on the target style curve 
+            /// and the associated rotations of the controller
 
             public List<Tuple<Vector3, Quaternion>> Synthesize(MarkovChain markovChain, TargetMapping targetMapping)
             {
 
-                int index = (targetMapping.LastIndex + 1) % markovChain.Mapping.Size();
+                ExampleMapping exampleMapping = markovChain.Mapping;
+
+                int index = targetMapping.LastIndex;
 
                 List<Tuple<Vector3, Quaternion>> generatedPoints = new List<Tuple<Vector3, Quaternion>>();
 
                 while (true)
                 {
-                    Vector2 offsets = markovChain.Mapping.GetOffsets(index);
+                    // Generate a random next successor state
+                    index = markovChain.Jump(index);
+
+                    Vector2 offsets = exampleMapping.GetOffsets(index);
                     if (index == 0)
                     {
                         offsets.x = Randomize(offsets.x);
@@ -106,9 +112,6 @@ namespace TiltBrush
                     Vector2 association = targetMapping.Last();
                     Tuple<Vector3, Vector3> endPoints = targetMapping.Inflate(association);
                     generatedPoints.Add(Tuple.Create(endPoints.Item2, Quaternion.identity));
-
-                    // Retrieve the next sample index from the Markov chain
-                    index = markovChain.GetNextSample(index);
                 }
 
                 return generatedPoints;
@@ -123,9 +126,9 @@ namespace TiltBrush
             ///</returns>
             public (float x, float y) GenerateStandardNormalVariates()
             {
-                System.Random rand = new System.Random();
+                System.Random randomNumberGenerator = new();
                 // Variate from the uniform distribution on the interval [0...1)   
-                float u = (float)rand.NextDouble();
+                float u = (float)randomNumberGenerator.NextDouble();
 
                 // Angle of random vector given in polar coordinates
                 float angle = 2.0f * (float)Math.PI * u;
@@ -134,7 +137,7 @@ namespace TiltBrush
                 //Must not be zero
                 do
                 {
-                    u = (float)rand.NextDouble();
+                    u = (float)randomNumberGenerator.NextDouble();
                 } while (u == 0.0f);
 
                 // Magnitude of random vector given in polar coordinates

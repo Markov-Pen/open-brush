@@ -18,14 +18,14 @@ namespace TiltBrush
         /// @brief Returns the indey of the next style sample.
         /// @param currentIndex Index of the current style sample.
         /// @return Index of the next sample to draw.
-        public int GetNextSample(int currentIndex)
+        public int Jump(int index)
         {
             // Deterministic fallback reconstruction logic taken from MarkovPenTool.MarkovPen.SynthesisEngine.cs. 
             // The example style curve drawn by the user has a fixed number of sample points (e.g., Size() = 50), 
             // while the target path drawn in VR can be arbitrarily long.
             // Solution: Circular buffer (modulo arithmetic) that wraps around to index 0 after reaching the end. 
             // Prevents IndexOutOfRangeException (e.g., (49 + 1) % 50 = 0).
-            return (currentIndex + 1) % m_ExampleMapping.Size(); 
+            return (index + 1) % m_ExampleMapping.Size(); 
         }
     }
 }
