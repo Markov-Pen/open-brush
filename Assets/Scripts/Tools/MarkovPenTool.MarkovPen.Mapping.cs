@@ -119,6 +119,12 @@ namespace TiltBrush
             private List<float> m_OffsetsAlongBasePath;
 
             /// <summary>
+            /// Flag that is true if the mapping is repetitive, false otherwise
+            /// </summary>
+            public bool IsRepetitive { get; }
+
+
+            /// <summary>
             /// Construct an example mapping between a style curve and a base path
             /// </summary>
             /// 
@@ -162,22 +168,6 @@ namespace TiltBrush
                 ComputeOffsetsAlongBasePath();
 
                 Debug.Log("MarkovPen: Mapping size: " + m_Mapping.Count);
-            }
-
-            /// <summary>
-            /// Report if the mapping is repetitive
-            /// </summary>
-            /// 
-            /// <remarks>
-            /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
-            /// </remarks>
-            /// 
-            /// <returns>
-            /// true if the mapping is repetitive, false otherwise
-            /// </returns>
-            public bool IsRepetitive()
-            {
-                return true;
             }
 
             /// <summary>
@@ -365,7 +355,7 @@ namespace TiltBrush
                 }
 
                 // Start and end point in mapping match
-                if (IsRepetitive())
+                if (IsRepetitive)
                 {
                     Debug.Log("MarkovPen: Mapping is repetitive");
 
@@ -379,6 +369,28 @@ namespace TiltBrush
                         m_OffsetsAlongBasePath.Count - 1);
                     m_Mapping.RemoveAt(m_Mapping.Count - 1);
                 }
+                else
+                {
+                    Debug.Log("MarkovPen: Mapping is NOT repetitive");
+                    m_OffsetsAlongBasePath.Insert(
+                        0,
+                        m_Mapping[0].x + (m_BasePath.ArcLength() - m_Mapping.Last().x));
+
+                    Debug.Log("MarkovPen: Gap size is " + m_OffsetsAlongBasePath[0]);
+                }
+            }
+
+            /// <summary>
+            /// Check if the mapping is repetitive
+            /// </summary>
+            /// 
+            /// <remarks>
+            /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
+            /// </remarks>
+            /// 
+            private void checkForRepetitivity()
+            {
+
             }
         }
 
