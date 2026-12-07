@@ -31,10 +31,9 @@ namespace TiltBrush
     /// </remarks>
     public partial class MarkovPen
     {
-        /// <summary>
-        /// Example mapping containing the user-given base path and style curve for training
-        /// </summary>
-        private readonly ExampleMapping m_ExampleMapping;
+        /// @brief Example mapping containing the user-given base path and style curve for training
+        private MarkovModel m_Model;
+        /// @brief The target mapping used for synthesis
         /// <summary>
         /// The target mapping used for synthesis
         /// </summary>
@@ -61,12 +60,11 @@ namespace TiltBrush
         public MarkovPen(List<Vector3> basePathControlPoints, List<Vector3> styleCurveControlPoints)
         {
             BasePath basePath = new BasePath(basePathControlPoints);
-            Debug.Log("MarkovPen: Arclength of example base path: " + basePath.ArcLength());
             Curve styleCurve = new Curve(styleCurveControlPoints);
-            Debug.Log("MarkovPen: Arclength of example style curve: " + styleCurve.ArcLength());
-
-            m_ExampleMapping = new ExampleMapping(basePath, styleCurve);
-            m_TargetMapping = new TargetMapping(m_ExampleMapping.GetMaxOffsetAlongNormals());
+            ExampleMapping exampleMapping = new ExampleMapping(basePath, styleCurve);
+            m_TargetMapping = new TargetMapping(exampleMapping.GetMaxOffsetAlongNormals());
+            // Initialize the Markov model with the example mapping
+            m_Model = new MarkovChain(exampleMapping);
         }
 
         /// <summary>
@@ -89,7 +87,19 @@ namespace TiltBrush
         {
             m_TargetMapping.AddBasePoint(pointer.position, pointer.rotation * new Vector3(0.0f, 1.0f, 0.0f));
 
-            return m_SynthesisEngine.Reconstruct(m_ExampleMapping, m_TargetMapping);
+            return m_SynthesisEngine.Reconstruct(m_Model.Mapping, m_TargetMapping);
+        }
+
+        /// @brief Synthesize new stylization using the stochastic Markov chain model
+        /// 
+        /// @param pointer The current pointer pose (position and rotation)
+        /// 
+        /// @return The generated knots for the target style curve
+        public List<Tuple<Vector3, Quaternion>> Synthesize((Vector3 position, Quaternion rotation) pointer)
+        {
+            m_TargetMapping.AddBasePoint(pointer.position, pointer.rotation * new Vector3(0.0f, 1.0f, 0.0f));
+
+            return m_SynthesisEngine.Synthesize((MarkovChain)m_Model, m_TargetMapping);
         }
 
         /// <summary>
@@ -101,7 +111,7 @@ namespace TiltBrush
         /// </remarks>
         public void NewLine()
         {
-            m_TargetMapping = new TargetMapping(m_ExampleMapping.GetMaxOffsetAlongNormals());
+            m_TargetMapping = new TargetMapping(m_Model.Mapping.GetMaxOffsetAlongNormals());
         }
 
         /// <summary>
@@ -113,7 +123,7 @@ namespace TiltBrush
         /// </returns>
         public bool IsTrained()
         {
-            return m_ExampleMapping != null;
+            return m_Model != null;
         }
     }
 }
