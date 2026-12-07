@@ -67,7 +67,6 @@ namespace TiltBrush
         private static DrawingState s_DrawingState = DrawingState.Started;
         private static Color s_PointerColorBeforeMarkovDrawing = Color.white;
 
-        private static bool s_WasButtonPressed;
         private static bool s_IsWaitingForFirstTriggerRelease;
         private static bool s_HasSavedPointerColor;
 
@@ -220,7 +219,6 @@ namespace TiltBrush
 
         private static void ResetInteractionState(bool waitForFirstTriggerRelease)
         {
-            s_WasButtonPressed = false;
             s_IsWaitingForFirstTriggerRelease = waitForFirstTriggerRelease;
             s_DrawingState = DrawingState.Started;
         }
@@ -339,23 +337,6 @@ namespace TiltBrush
             }
 
             s_ControlPoints.Add(point);
-        }
-
-        private static bool IsButtonPressAllowed(
-            MarkovPenDrawingPanel drawingPanel,
-            Collider buttonCollider)
-        {
-            if (buttonCollider == drawingPanel.CloseButtonCollider)
-            {
-                return !IsDrawingCurve;
-            }
-
-            if (buttonCollider == drawingPanel.SaveButtonCollider)
-            {
-                return s_DrawingState == DrawingState.Finished;
-            }
-
-            return false;
         }
 
         private static bool IsApplicationPaintingAllowed()
@@ -545,26 +526,6 @@ namespace TiltBrush
                 return;
             }
 
-            // Panel buttons are blocked while a curve is being drawn.
-            if (!IsDrawingCurve)
-            {
-                Collider buttonCollider =
-                    drawingPanel.TryGetButtonPoint(ray, out Vector3 buttonWorldPoint);
-
-                drawingPanel.SetHoveredButton(buttonCollider);
-
-                if (buttonCollider != null)
-                {
-                    HandleButtonHover(drawingPanel, pointerManager, buttonCollider, buttonWorldPoint);
-                    return;
-                }
-
-                if (!m_brushTrigger)
-                {
-                    s_WasButtonPressed = false;
-                }
-            }
-
             if (!drawingPanel.TryGetDrawingPoint(
                 ray,
                 out Vector2 panelPoint,
@@ -623,6 +584,7 @@ namespace TiltBrush
             }
         }
 
+        /// @brief Wait for the first trigger release after the panel is opened
         private void HandleInitialTriggerRelease()
         {
             StopDrawing();
@@ -633,36 +595,7 @@ namespace TiltBrush
             }
 
             s_IsWaitingForFirstTriggerRelease = false;
-            s_WasButtonPressed = false;
             ResetPointer();
-        }
-
-        private void HandleButtonHover(
-            MarkovPenDrawingPanel drawingPanel,
-            PointerManager pointerManager,
-            Collider buttonCollider,
-            Vector3 buttonWorldPoint)
-        {
-            pointerManager.SetPointerTransform(
-                InputManager.ControllerName.Brush,
-                buttonWorldPoint,
-                drawingPanel.transform.rotation);
-
-            StopDrawing();
-
-            if (!m_brushTrigger)
-            {
-                s_WasButtonPressed = false;
-                return;
-            }
-
-            if (s_WasButtonPressed || !IsButtonPressAllowed(drawingPanel, buttonCollider))
-            {
-                return;
-            }
-
-            s_WasButtonPressed = true;
-            drawingPanel.OnButtonPressed(buttonCollider);
         }
     }
 }

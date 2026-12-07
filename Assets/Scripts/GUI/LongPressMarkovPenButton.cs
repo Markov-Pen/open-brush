@@ -140,10 +140,9 @@ namespace TiltBrush
             {
                 m_HasLongPressTriggered = false;
             }
-            else if (TryToggleNormalPressTool())
+            else
             {
-                RefreshSelectionVisuals();
-                PlayPressedAudio();
+                TryToggleNormalPressTool();
             }
 
             SetButtonUntouched();
@@ -190,7 +189,7 @@ namespace TiltBrush
             m_PressTimer = 0.0f;
             m_HasLongPressTriggered = false;
         }
-
+        
         /// <summary>
         /// Try to toggle the configured normal-press tool
         /// </summary>
@@ -199,7 +198,7 @@ namespace TiltBrush
         {
             if (!TryGetSketchSurfacePanel(out SketchSurfacePanel sketchSurfacePanel))
             {
-                return false;
+                return;
             }
 
             if (IsNormalPressToolActive())
@@ -210,8 +209,9 @@ namespace TiltBrush
             {
                 sketchSurfacePanel.EnableSpecificTool(m_NormalPressTool);
             }
+            RefreshSelectionVisuals();
+            PlayPressedAudio();
 
-            return true;
         }
 
         /// @brief Update the activated visual state based on the active tool and panel state
@@ -281,7 +281,9 @@ namespace TiltBrush
 
             if (m_AlwaysSpawnPanel || isPanelOpen)
             {
-                PanelManager.m_Instance.DismissNonCorePanel(m_LongPressPanelType);
+                BasePanel panel = m_Manager.GetPanelForPopUps();
+
+
             }
 
             if (m_AlwaysSpawnPanel || !isPanelOpen)

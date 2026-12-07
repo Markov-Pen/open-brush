@@ -13,7 +13,6 @@
 // limitations under the License.
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.PlayerLoop;
 
 namespace TiltBrush
 {
@@ -35,30 +34,11 @@ namespace TiltBrush
         [SerializeField]
         private Collider m_DrawingCollider;
 
-        [SerializeField]
-        private Collider m_SaveButtonCollider;
-
-        [SerializeField]
-        private Collider m_CloseButtonCollider;
-
-        [Header("Button Hover")]
-        [SerializeField]
-        private Transform m_SaveButtonHoverTarget;
-
-        [SerializeField]
-        private Transform m_CloseButtonHoverTarget;
-
-        [SerializeField]
-        private float m_HoverScale = 1.1f;
-
         [Header("Panel Scale")]
         [SerializeField]
         private float m_SizeMultiplier = 0.85f;
 
         private Vector3 m_InitialLocalScale;
-        private Collider m_HoveredButton;
-        private Vector3 m_SaveButtonBaseScale;
-        private Vector3 m_CloseButtonBaseScale;
 
         /// @brief Get the active Markov drawing panel instance
         public static MarkovPenDrawingPanel Instance => s_Instance;
@@ -84,26 +64,6 @@ namespace TiltBrush
 
             s_Instance = this;
             m_InitialLocalScale = transform.localScale;
-
-            if (m_SaveButtonHoverTarget == null && m_SaveButtonCollider != null)
-            {
-                m_SaveButtonHoverTarget = m_SaveButtonCollider.transform;
-            }
-
-            if (m_CloseButtonHoverTarget == null && m_CloseButtonCollider != null)
-            {
-                m_CloseButtonHoverTarget = m_CloseButtonCollider.transform;
-            }
-
-            if (m_SaveButtonHoverTarget != null)
-            {
-                m_SaveButtonBaseScale = m_SaveButtonHoverTarget.localScale;
-            }
-
-            if (m_CloseButtonHoverTarget != null)
-            {
-                m_CloseButtonBaseScale = m_CloseButtonHoverTarget.localScale;
-            }
         }
 
         /// <summary>
@@ -127,7 +87,6 @@ namespace TiltBrush
         {
             base.OnDisablePanel();
 
-            SetHoveredButton(null);
             s_IsOpen = false;
 
             MarkovPenDrawingFreepaint.OnPanelClosed();
@@ -154,14 +113,7 @@ namespace TiltBrush
         /// <param name="buttonCollider">The collider of the button that is currently hovered.</param>
         public void SetHoveredButton(Collider buttonCollider)
         {
-            if (m_HoveredButton == buttonCollider)
-            {
-                return;
-            }
-
-            SetButtonHoverVisual(m_HoveredButton, false);
-            m_HoveredButton = buttonCollider;
-            SetButtonHoverVisual(m_HoveredButton, true);
+            s_IsOpen = false;
         }
 
         /// <summary>
