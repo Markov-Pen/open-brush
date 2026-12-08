@@ -113,7 +113,6 @@ namespace TiltBrush
             ~MarkovChain()
             {
                 // Nothing to release, because the class holds no unmanaged resources.
-                // Mirrors the destructor of the Inkscape plugin.
             }
 
             /// <summary>
