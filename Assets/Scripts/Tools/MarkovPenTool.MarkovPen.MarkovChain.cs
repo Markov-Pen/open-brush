@@ -455,6 +455,56 @@ namespace TiltBrush
             }
 
             /// <summary>
+            /// Shifts a copy of a window in arc length so that it aligns with another window.
+            /// </summary>
+            /// <param name="sourceWindow">The window to be shifted.</param>
+            /// <param name="targetWindow">The window whose center arc length is matched.</param>
+            /// <returns>The shifted copy of the source window.</returns>
+            /// <remarks>
+            /// Moves the copy so that its center has the same arc length
+            /// as the center of the target window. Only the arc length changes,
+            /// the source window stays unchanged.
+            /// </remarks>
+            /// <exception cref="ArgumentNullException">
+            /// A window is null.
+            /// </exception>
+            /// <exception cref="ArgumentException">
+            /// A window is empty.
+            /// </exception>
+            public static Vector2[] Shift(Vector2[] sourceWindow, Vector2[] targetWindow)
+            {
+                if (sourceWindow == null)
+                {
+                    throw new ArgumentNullException(nameof(sourceWindow));
+                }
+
+                if (targetWindow == null)
+                {
+                    throw new ArgumentNullException(nameof(targetWindow));
+                }
+
+                if (sourceWindow.Length == 0 || targetWindow.Length == 0)
+                {
+                    throw new ArgumentException("The windows must not be empty.");
+                }
+
+                float offset =
+                    targetWindow[targetWindow.Length / 2].x -
+                    sourceWindow[sourceWindow.Length / 2].x;
+
+                var shiftedWindow = new Vector2[sourceWindow.Length];
+
+                for (int i = 0; i < sourceWindow.Length; ++i)
+                {
+                    Vector2 association = sourceWindow[i];
+                    association.x += offset;
+                    shiftedWindow[i] = association;
+                }
+
+                return shiftedWindow;
+            }
+
+            /// <summary>
             /// Samples a state by linearly searching a cumulative probability distribution.
             /// </summary>
             /// <param name="row">The cumulative probability distribution.</param>
