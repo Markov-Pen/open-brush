@@ -32,7 +32,7 @@ namespace TiltBrush
             protected BasePath m_BasePath;
             /// <summary> 
             /// The style curve
-            /// <summary>
+            /// </summary>
             protected Curve m_StyleCurve;
 
             /// <summary>
@@ -81,7 +81,9 @@ namespace TiltBrush
             /// </summary>
             /// 
             /// <param name="index">
-            /// The index of the association to retrieve</param>
+            /// The index of the association to retrieve
+            /// </param>
+            ///
             /// <returns>
             /// A Vector2 representing the association (x = arc length position, y = offset)
             /// </returns>
@@ -102,13 +104,18 @@ namespace TiltBrush
         /// </remarks>
         public class ExampleMapping : Mapping
         {
-            /// @brief Default sampling interval
+            /// <summary>
+            /// Default sampling interval
+            /// </summary>
             private const float k_SamplingInterval = 0.025f;
-            /// @brief Actual sampling interval
+            /// <summary>
+            /// Actual sampling interval
+            /// </summary>
             private float m_SamplingInterval = k_SamplingInterval;
 
-            /// @brief Offsets between each projection point on the base path
-            /// and its predecessor
+            /// <summary>
+            /// Offsets between each projection point on the base path and its predecessor
+            /// </summary>
             private List<float> m_OffsetsAlongBasePath;
 
             /// <summary>
@@ -205,6 +212,86 @@ namespace TiltBrush
             public float GetMaxOffsetAlongNormals()
             {
                 return m_BasePath.Tap;
+            }
+
+            /// <summary>
+            /// Retrieves the window of associations around a center association.
+            /// </summary>
+            ///
+            /// <remarks>
+            /// Fills the window symmetrically around the association at the
+            /// center index. The mapping is cyclic: Positions before the first
+            /// association continue at the end of the mapping, and positions
+            /// behind the last association continue at its start. The arc length
+            /// of such an association is shifted by the period length, which is
+            /// the arc length from the first to the last association plus the
+            /// offset across the seam.
+            /// The mapping needs at least as many associations as the window
+            /// size, so a position wraps around at most once.
+            /// </remarks>
+            ///
+            /// <param name="center">
+            /// The index of the association in the center of the window.
+            /// </param>
+            /// <param name="window">
+            /// The window to be filled; its length defines the window size.
+            /// </param>
+            ///
+            /// <exception cref="ArgumentNullException">
+            /// The window is null.
+            /// </exception>
+            /// <exception cref="ArgumentException">
+            /// The window has an even size.
+            /// </exception>
+            /// <exception cref="InvalidOperationException">
+            /// The mapping has fewer associations than the window size.
+            /// </exception>
+            public void RetrieveAssociationWindow(int center, Vector2[] window)
+            {
+                if (window == null)
+                {
+                    throw new ArgumentNullException(nameof(window));
+                }
+
+                if (window.Length % 2 == 0)
+                {
+                    throw new ArgumentException("The window size must be odd.", nameof(window));
+                }
+
+                if (m_Mapping.Count < window.Length)
+                {
+                    throw new InvalidOperationException(
+                        "The mapping needs at least as many associations as the window size.");
+                }
+
+                int halfWidth = window.Length / 2;
+
+                // Arc length of one full revolution around the cyclic mapping.
+                float period =
+                    m_Mapping[m_Mapping.Count - 1].x - m_Mapping[0].x + m_OffsetsAlongBasePath[0];
+
+                for (int i = 0; i < window.Length; ++i)
+                {
+                    // Position of the association in the mapping.
+                    int position = center - halfWidth + i;
+
+                    if (position < 0)
+                    {
+                        // Before the first association: Continue at the end, one period earlier.
+                        window[i] = m_Mapping[position + m_Mapping.Count];
+                        window[i].x -= period;
+                    }
+                    else if (position >= m_Mapping.Count)
+                    {
+                        // Behind the last association: Continue at the start, one period later.
+                        window[i] = m_Mapping[position - m_Mapping.Count];
+                        window[i].x += period;
+                    }
+                    else
+                    {
+                        window[i] = m_Mapping[position];
+                    }
+                }
             }
 
             /// <summary>
