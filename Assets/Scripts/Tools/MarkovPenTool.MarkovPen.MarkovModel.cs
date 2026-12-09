@@ -6,10 +6,25 @@ namespace TiltBrush
 {
     public partial class MarkovPen
     {
+        /// @class MarkovModel
+        /// @brief Abstract base class for machine learning models used in the Markov Pen
+        public abstract class MarkovModel
+        {
+            /// @brief The example mapping the model is trained on
+            public MarkovPen.ExampleMapping Mapping { get; private set; }
+
+            /// @brief Construct a Markov model from an example mapping.
+            /// @param exampleMapping The mapping between base path and style curve the model is to be trained on.
+            public MarkovModel(MarkovPen.ExampleMapping exampleMapping)
+            {
+                Mapping = exampleMapping;
+            }
+        }
+
         /// <summary>
         /// Learns transition probabilities from a repetitive example mapping.
         /// </summary>
-        public sealed class MarkovChain
+        public class MarkovChain : MarkovModel
         {
             /// <summary>
             /// Defines the number of associations on each side of a window center.
@@ -32,9 +47,29 @@ namespace TiltBrush
             private const double k_MinimumJumpProbability = 0.01;
 
             /// <summary>
-            /// Stores the cumulative jump probabilities for each reference window.
+            /// Stores the distances between aligned association windows.
             /// </summary>
-            private readonly double[][] m_JumpTable;
+            private readonly double[][] m_DistanceTable;
+
+            /// <summary>
+            /// Stores the similarities between association windows.
+            /// </summary>
+            private readonly double[][] m_SimilarityTable;
+
+            /// <summary>
+            /// Stores normalized successor probabilities for each current state.
+            /// </summary>
+            private readonly double[][] m_TransitionTable;
+
+            /// <summary>
+            /// Stores sparse cumulative successor probabilities and original state indices.
+            /// </summary>
+            private readonly List<(double Probability, int Index)>[] m_JumpTable;
+
+            /// <summary>
+            /// Generates uniform random draws for successor selection.
+            /// </summary>
+            private readonly System.Random m_Random = new System.Random();
 
             /// <summary>
             /// Initializes the Markov chain and builds its jump table.
@@ -62,6 +97,7 @@ namespace TiltBrush
             /// The randomness factor is negative or not finite.
             /// </exception>
             public MarkovChain(ExampleMapping exampleMapping, double randomness = 0.5)
+                : base(exampleMapping)
             {
                 if (exampleMapping == null)
                 {
@@ -90,21 +126,55 @@ namespace TiltBrush
                         nameof(exampleMapping));
                 }
 
-                var associationWindows = new Vector2[exampleMapping.Size()][];
-
-                for (int state = 0; state < exampleMapping.Size(); state++)
+                // Retrieve all cyclic association windows before comparing them.
+                var associationWindows = new Vector2[Mapping.Size()][];
+                for (int state = 0; state < Mapping.Size(); ++state)
                 {
-                    associationWindows[state] = BuildWindow(exampleMapping, state);
+                    associationWindows[state] = new Vector2[k_WindowSize];
+                    Mapping.RetrieveAssociationWindow(state, associationWindows[state]);
                 }
 
-                m_JumpTable = new double[exampleMapping.Size()][];
-                double meanDistanceCap = samplingInterval * k_MaxMeanDistanceFactor;
-
-                for (int reference = 0; reference < exampleMapping.Size(); reference++)
+                // Compare every pair after aligning the candidate with the reference.
+                m_DistanceTable = new double[Mapping.Size()][];
+                for (int i = 0; i < Mapping.Size(); ++i)
                 {
-                    m_JumpTable[reference] = BuildJumpRow(
-                        associationWindows, reference, meanDistanceCap, randomness);
+                    m_DistanceTable[i] = new double[Mapping.Size()];
+                    for (int j = 0; j < Mapping.Size(); ++j)
+                    {
+                        Vector2[] shiftedWindow = Shift(associationWindows[j], associationWindows[i]);
+                        m_DistanceTable[i][j] = ComputeDistance(associationWindows[i], shiftedWindow);
+                    }
                 }
+
+                // Convert distances into similarities using a local distance scale.
+                m_SimilarityTable = new double[Mapping.Size()][];
+                for (int i = 0; i < Mapping.Size(); ++i)
+                {
+                    // Avoid noise when there is no repetition, as in the Inkscape implementation.
+                    double meanDistance = Math.Min(ComputeMeanDistance(m_DistanceTable[i]),
+                        k_MaxMeanDistanceFactor * samplingInterval);
+                    double scale = randomness * meanDistance;
+                    m_SimilarityTable[i] = new double[Mapping.Size()];
+                    for (int j = 0; j < Mapping.Size(); ++j)
+                    {
+                        double distance = m_DistanceTable[i][j];
+                        // At zero randomness (or an underflowed scale), only exact matches remain.
+                        m_SimilarityTable[i][j] = distance == 0 ? 1.0
+                            : scale == 0 ? 0.0 : Math.Exp(-distance / scale);
+                    }
+                }
+
+                // Each row describes alternatives to the expected successor, not the current state.
+                m_TransitionTable = new double[Mapping.Size()][];
+                for (int i = 0; i < Mapping.Size(); ++i)
+                {
+                    int successor = (i + 1) % Mapping.Size();
+                    // Clone the row so normalization does not change the similarity table.
+                    m_TransitionTable[i] = (double[])m_SimilarityTable[successor].Clone();
+                    Normalize(m_TransitionTable[i]);
+                }
+
+                m_JumpTable = CreateJumpTable(m_TransitionTable);
             }
 
             /// <summary>
@@ -116,176 +186,47 @@ namespace TiltBrush
             }
 
             /// <summary>
-            /// Gets the number of states in the Markov chain.
+            /// Samples a random successor of the current state.
             /// </summary>
-            public int StateCount => m_JumpTable.Length;
-
-            /// <summary>
-            /// Samples an initial state from the first example window.
-            /// </summary>
-            /// <param name="draw">A uniform random value greater than or equal to zero and less than one.</param>
-            /// <returns>The index of the sampled state.</returns>
-            /// <exception cref="ArgumentOutOfRangeException">
-            /// The draw is outside the valid range.
-            /// </exception>
-            public int SampleInitialState(double draw)
+            /// <param name="index">The current state, or -1 before the first state.</param>
+            /// <returns>The index of the sampled successor.</returns>
+            /// <exception cref="ArgumentOutOfRangeException">The state index is invalid.</exception>
+            public int Jump(int index)
             {
-                return Sample(m_JumpTable[0], draw);
+                return Jump(index, m_Random.NextDouble());
             }
 
             /// <summary>
-            /// Samples the next state from the current state.
+            /// Selects a successor using the supplied uniform random draw.
             /// </summary>
-            /// <param name="currentState">The index of the current association in the example.</param>
-            /// <param name="draw">A uniform random value greater than or equal to zero and less than one.</param>
-            /// <returns>The index of the sampled next state.</returns>
-            /// <exception cref="ArgumentOutOfRangeException">
-            /// The current state or draw is outside the valid range.
-            /// </exception>
-            public int Jump(int currentState, double draw)
+            /// <param name="index">The current state, or -1 before the first state.</param>
+            /// <param name="draw">A uniform random value in the range [0, 1).</param>
+            /// <returns>The original index of the selected association.</returns>
+            /// <exception cref="ArgumentOutOfRangeException">The index or draw is invalid.</exception>
+            private int Jump(int index, double draw)
             {
-                return Sample(GetTransitionRow(currentState), draw);
-            }
-
-            /// <summary>
-            /// Gets the cumulative probability row for the successor of the current state.
-            /// </summary>
-            /// <param name="currentState">The index of the current state.</param>
-            /// <returns>The cumulative probability distribution for the successor window.</returns>
-            /// <exception cref="ArgumentOutOfRangeException">
-            /// The current state is outside the valid range.
-            /// </exception>
-            private double[] GetTransitionRow(int currentState)
-            {
-                if (currentState < 0 || currentState >= StateCount)
+                if (index < -1 || index >= m_JumpTable.Length)
                 {
-                    throw new ArgumentOutOfRangeException(nameof(currentState));
+                    throw new ArgumentOutOfRangeException(nameof(index));
                 }
 
-                return m_JumpTable[(currentState + 1) % StateCount];
-            }
-
-            /// <summary>
-            /// Builds an association window relative to its center.
-            /// </summary>
-            /// <param name="mapping">The example mapping containing the associations.</param>
-            /// <param name="center">The index of the central association.</param>
-            /// <returns>The window of relative arc lengths and offsets.</returns>
-            private static Vector2[] BuildWindow(
-                ExampleMapping mapping, int center)
-            {
-                var window = new Vector2[k_WindowSize];
-
-                window[k_WindowHalfWidth] = new Vector2(
-                    0, mapping.GetAssociation(center).y);
-
-                // GetOffsets(0).x contains the seam step. Accumulating the signed steps
-                // keeps the arc length continuous when a window crosses from end to start.
-                int left = center;
-                int right = center;
-                float leftArc = 0;
-                float rightArc = 0;
-
-                for (int distance = 1; distance <= k_WindowHalfWidth; distance++)
+                if (draw < 0 || draw >= 1 || double.IsNaN(draw))
                 {
-                    leftArc -= mapping.GetOffsets(left).x;
-                    left = left == 0 ? mapping.Size() - 1 : left - 1;
-
-                    window[k_WindowHalfWidth - distance] = new Vector2(
-                        leftArc, mapping.GetAssociation(left).y);
-
-                    right = (right + 1) % mapping.Size();
-                    rightArc += mapping.GetOffsets(right).x;
-
-                    window[k_WindowHalfWidth + distance] = new Vector2(
-                        rightArc, mapping.GetAssociation(right).y);
+                    throw new ArgumentOutOfRangeException(nameof(draw));
                 }
 
-                return window;
-            }
+                // The last row represents the transition into the initial example state.
+                int rowIndex = index == -1 ? m_JumpTable.Length - 1 : index;
+                var row = m_JumpTable[rowIndex];
 
-            /// <summary>
-            /// Builds a cumulative probability distribution for a reference window.
-            /// </summary>
-            /// <param name="associationWindows">The association windows in the example mapping.</param>
-            /// <param name="reference">The index of the reference window.</param>
-            /// <param name="meanDistanceCap">The maximum allowed mean distance.</param>
-            /// <param name="randomness">The factor controlling how closely the result follows the example.</param>
-            /// <returns>The normalized cumulative jump probabilities.</returns>
-            private static double[] BuildJumpRow(
-                Vector2[][] associationWindows,
-                int reference,
-                double meanDistanceCap,
-                double randomness)
-            {
-                var row = new double[associationWindows.Length];
-                double nearestPositiveDistance = double.PositiveInfinity;
-
-                for (int candidate = 0; candidate < row.Length; candidate++)
+                // Provisional policy: preserve the old implementation's deterministic successor
+                // when every probability falls below the threshold (pending team confirmation).
+                if (row.Count == 0)
                 {
-                    double distance = ComputeDistance(
-                        associationWindows[reference], associationWindows[candidate]);
-
-                    row[candidate] = distance;
-
-                    if (distance > 0 && distance < nearestPositiveDistance)
-                    {
-                        nearestPositiveDistance = distance;
-                    }
+                    return (rowIndex + 1) % m_JumpTable.Length;
                 }
 
-                double meanDistance = double.IsPositiveInfinity(nearestPositiveDistance)
-                    ? 0
-                    : Math.Min(nearestPositiveDistance / 2, meanDistanceCap);
-
-                double similaritySum = 0;
-
-                for (int candidate = 0; candidate < row.Length; candidate++)
-                {
-                    double distance = row[candidate];
-
-                    double similarity = distance == 0
-                        ? 1
-                        : (randomness == 0 || meanDistance == 0
-                            ? 0
-                            : Math.Exp(-distance / (randomness * meanDistance)));
-
-                    row[candidate] = similarity;
-                    similaritySum += similarity;
-                }
-
-                // Pending constructor integration: this is equivalent to comparing
-                // normalized probabilities with 0.01. CreateJumpTable below follows
-                // the separate normalization and pruning stages of MPPFO-266.
-                double minimumSimilarity = similaritySum * k_MinimumJumpProbability;
-                double sum = 0;
-
-                for (int candidate = 0; candidate < row.Length; candidate++)
-                {
-                    if (row[candidate] < minimumSimilarity)
-                    {
-                        row[candidate] = 0;
-                    }
-
-                    sum += row[candidate];
-                }
-
-                // If pruning removes every probability, retain the original state.
-                if (sum == 0)
-                {
-                    row[reference] = 1;
-                    sum = 1;
-                }
-
-                double cumulativeProbability = 0;
-
-                for (int candidate = 0; candidate < row.Length; candidate++)
-                {
-                    cumulativeProbability += row[candidate];
-                    row[candidate] = cumulativeProbability / sum;
-                }
-
-                return row;
+                return Sample(row, draw);
             }
 
             /// <summary>
@@ -512,32 +453,6 @@ namespace TiltBrush
                 return shiftedWindow;
             }
 
-            /// <summary>
-            /// Samples a state by linearly searching a cumulative probability distribution.
-            /// </summary>
-            /// <param name="row">The cumulative probability distribution.</param>
-            /// <param name="draw">A uniform random value greater than or equal to zero and less than one.</param>
-            /// <returns>The index of the sampled state.</returns>
-            /// <exception cref="ArgumentOutOfRangeException">
-            /// The draw is outside the valid range.
-            /// </exception>
-            private static int Sample(double[] row, double draw)
-            {
-                if (draw < 0 || draw >= 1 || double.IsNaN(draw))
-                {
-                    throw new ArgumentOutOfRangeException(nameof(draw));
-                }
-
-                for (int i = 0; i < row.Length; ++i)
-                {
-                    if (draw < row[i])
-                    {
-                        return i;
-                    }
-                }
-
-                return row.Length - 1;
-            }
         }
     }
 }
