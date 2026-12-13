@@ -4,10 +4,10 @@ using UnityEngine;
 namespace TiltBrush
 {
     /// <summary>
-    /// Handles drawing the base path for the Markov pen
+    /// Handles drawing the example base path for the Markov pen
     /// in both 2D and 3D mode.
     /// </summary>
-    public class MarkovPenBasePathTool : MarkovPenPathTool
+    public class MarkovPenExampleBasePathTool : MarkovPenExampleTool
     {
         /// <summary>
         /// Enables straight edge drawing for the base path.

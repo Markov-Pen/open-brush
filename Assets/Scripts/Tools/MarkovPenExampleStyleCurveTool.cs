@@ -4,10 +4,10 @@ using UnityEngine;
 namespace TiltBrush
 {
     /// <summary>
-    /// Handles drawing the style curve for the Markov pen
+    /// Handles drawing the example style curve for the Markov pen
     /// in both 2D and 3D mode.
     /// </summary>
-    public class MarkovPenStyleCurveTool : MarkovPenPathTool
+    public class MarkovPenExampleStyleCurveTool : MarkovPenExampleTool
     {
         /// <summary>
         /// Disables straight edge drawing for the style curve.

@@ -34,8 +34,8 @@ namespace TiltBrush
 
 
 
-        private MarkovPenBasePathTool m_BasePathToolInstance;
-        private MarkovPenStyleCurveTool m_StyleCurveToolInstance;
+        private MarkovPenExampleBasePathTool m_BasePathToolInstance;
+        private MarkovPenExampleStyleCurveTool m_StyleCurveToolInstance;
         private Color m_PointerColorBeforeMarkovDrawing = Color.white;
         private bool m_DrawingCleanupCompleted;
 
@@ -54,11 +54,11 @@ namespace TiltBrush
 
             m_BasePathToolInstance =
                 SketchSurfacePanel.m_Instance
-                    .GetComponentInChildren<MarkovPenBasePathTool>(true);
+                    .GetComponentInChildren<MarkovPenExampleBasePathTool>(true);
 
             m_StyleCurveToolInstance =
                 SketchSurfacePanel.m_Instance
-                    .GetComponentInChildren<MarkovPenStyleCurveTool>(true);
+                    .GetComponentInChildren<MarkovPenExampleStyleCurveTool>(true);
 
 
             if (PanelManager.m_Instance == null ||
@@ -71,6 +71,9 @@ namespace TiltBrush
             m_BasePathButton.IsToggledOn = true;
             m_StyleCurveButton.IsToggledOn = false;
             m_PointerColorBeforeMarkovDrawing = PointerManager.m_Instance.PointerColor;
+
+            m_BasePathToolInstance.ClearPathPoints();
+            m_StyleCurveToolInstance.ClearPathPoints();
 
             ActivateTool(m_BasePathTool);
         }
@@ -191,16 +194,6 @@ namespace TiltBrush
             MarkovPenDrawingPanel drawingPanel =
                 MarkovPenDrawingPanel.Instance;
 
-            if (save)
-            {
-                m_BasePathToolInstance.BackupPaintPointLists();
-                m_StyleCurveToolInstance.BackupPaintPointLists();
-            }
-            else
-            {
-                m_BasePathToolInstance.RestorePaintPointListsFromBackup();
-                m_StyleCurveToolInstance.RestorePaintPointListsFromBackup();
-            }
 
             drawingPanel.PrepareForClose();
 
@@ -223,10 +216,12 @@ namespace TiltBrush
                 return;
             }
 
-            MarkovPenTool.CreateMarkovPen(
-                baseCurvePoints,
-                styleCurvePoints);
-
+            if (save)
+            {
+                MarkovPenTool.CreateMarkovPen(
+                    baseCurvePoints,
+                    styleCurvePoints);
+            }
             SketchSurfacePanel.m_Instance?.EnableSpecificTool(
                 BaseTool.ToolType.MarkovPenTool);
         }
@@ -243,7 +238,8 @@ namespace TiltBrush
             bool styleCurveFinished =
                 m_StyleCurveToolInstance != null &&
                 m_StyleCurveToolInstance.IsPathFinished;
-
+            Debug.Log($"basePathFinished: {basePathFinished}, styleCurveFinished: {styleCurveFinished}");
+            Debug.Log($"BasePathPoints: {m_BasePathToolInstance?.BasePathPoints.Count}, StyleCurvePoints: {m_StyleCurveToolInstance?.StyleCurvePoints.Count}");
             if (!basePathFinished && !styleCurveFinished)
             {
                 ShowError("Complete both the base path and the style curve.");

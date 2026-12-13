@@ -52,8 +52,8 @@ namespace TiltBrush
             SnipTool = 11000,
             JoinTool = 11001,
             MarkovPenTool = 20000,
-            MarkovPenBasePathTool = 20001,
-            MarkovPenStylePathTool = 20002
+            MarkovPenExampleBaseCurveTool = 20001,
+            MarkovPenExampleStyleCurveTool = 20002
         }
         public ToolType m_Type;
 

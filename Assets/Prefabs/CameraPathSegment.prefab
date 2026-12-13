@@ -40,7 +40,7 @@ LineRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1134264905350750}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 0
   m_ReceiveShadows: 0
   m_DynamicOccludee: 0
@@ -75,8 +75,8 @@ LineRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_Positions:
-  - {x: -0.5538783, y: 12.754546, z: 0.5876141}
-  - {x: -2.6871176, y: 13.404966, z: 2.2983203}
+  - {x: 0.20466563, y: 12.717573, z: 2.3972888}
+  - {x: -0.81351674, y: 13.679747, z: 3.82895}
   m_Parameters:
     serializedVersion: 3
     widthMultiplier: 0.025

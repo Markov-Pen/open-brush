@@ -22,7 +22,7 @@ namespace TiltBrush
 {
     public partial class MarkovPen
 
-    { 
+    {
         /// <summary>
         /// Represents the base path of a Markov Pen
         /// </summary>
@@ -477,8 +477,8 @@ namespace TiltBrush
                 base.Finish();
 
                 for (int index = m_SmoothNormals.Count;
-                    index < m_ControlPoints.Count;
-                    index++)
+                     index < m_ControlPoints.Count;
+                     index++)
                 {
                     m_SmoothTangentVectors.Add(ComputeSmoothTangentVector(index));
                     m_SmoothNormals.Add(ComputeSmoothNormal(index));

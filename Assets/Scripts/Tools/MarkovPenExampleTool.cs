@@ -5,15 +5,14 @@ using UnityEngine;
 namespace TiltBrush
 {
     /// <summary>
-    /// Provides common drawing functionality for Markov pen path tools
+    /// Provides common drawing functionality for Markov pen example path tools
     /// in both 2D and 3D mode.
     /// </summary>
-    public abstract class MarkovPenPathTool : FreePaintTool
+    public abstract class MarkovPenExampleTool : FreePaintTool
     {
         private readonly List<(Vector3 Position, Quaternion Rotation)>
             m_PathPoints = new();
-        private readonly List<(Vector3 Position, Quaternion Rotation)>
-            m_BackupPoints = new();
+
         protected abstract Color CurveColor { get; }
         private bool m_IsWaitingForFirstTriggerRelease;
         private bool m_IsDrawing;
@@ -59,6 +58,7 @@ namespace TiltBrush
                 SetPointerColor(pointerManager, CurveColor);
                 pointerManager.StraightEdgeModeEnabled = UseStraightEdge;
             }
+
         }
 
         /// <summary>
@@ -269,17 +269,6 @@ namespace TiltBrush
             m_PathPoints.Clear();
         }
         /// @brief Copy the active point lists into the backup point lists
-        public void BackupPaintPointLists()
-        {
-            CopyPoints(m_PathPoints, m_BackupPoints);
-
-        }
-        /// @brief Restore the active point lists from the backup point lists
-        public void RestorePaintPointListsFromBackup()
-        {
-            CopyPoints(m_BackupPoints, m_PathPoints);
-
-        }
         private static void CopyPoints(List<(Vector3 Position, Quaternion Rotation)> source, List<(Vector3 Position, Quaternion Rotation)> destination)
         {
             destination.Clear();
