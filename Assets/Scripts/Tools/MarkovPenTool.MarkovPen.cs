@@ -38,7 +38,7 @@ namespace TiltBrush
         ///<summary>
         /// The Markov model used for random synthesis
         /// </summary>
-        private MarkovModel m_Model= null;
+        private MarkovModel m_Model = null;
         /// <summary>
         /// The target mapping used for synthesis
         /// </summary>

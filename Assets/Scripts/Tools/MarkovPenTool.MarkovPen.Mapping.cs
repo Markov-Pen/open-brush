@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 using Vector3 = UnityEngine.Vector3;
 
@@ -91,6 +92,56 @@ namespace TiltBrush
             {
                 return m_Mapping[index];
             }
+
+            /// <summary>
+            /// Inflate an association to create a point on the style curve 
+            /// and a projected point on the base path
+            /// </summary>
+            /// 
+            /// <remarks>
+            /// /// Converts an association (arc length position and normal offset pair)
+            /// into a pair of points: The projected point on the base path 
+            /// and knot point on the style curve. The latter is obtained
+            /// by walking from the base path along the smoothed normal vector.
+            /// </remarks>
+            /// 
+            /// <param name="association">
+            /// Point with x = arc length position, y = offset along smooth normal
+            /// </param>
+            /// 
+            /// <returns>
+            /// Pair of points: first = base point, second = style curve point
+            /// </returns>
+            public Tuple<Vector3, Vector3> Inflate(Vector3 association)
+            {
+                Vector3 basePoint =
+                    m_BasePath.PositionAt(association.x);
+
+                Vector3 normal =
+                    m_BasePath.SmoothNormalAt(association.x);
+                Vector3 tangent =
+                    m_BasePath.SmoothTangentVectorAt(association.x);
+                Vector3 binormal = Vector3.Cross(normal, tangent);
+
+                Vector3 toPoint =
+                    Vector3.Scale(
+                        normal.normalized,
+                        new Vector3(
+                            association.y,
+                            association.y,
+                            association.y))
+                            +
+                    Vector3.Scale(
+                        binormal.normalized,
+                        new Vector3(
+                            association.z,
+                            association.z,
+                            association.z));
+
+                return new Tuple<Vector3, Vector3>(
+                    basePoint,
+                    basePoint + toPoint);
+            }
         }
 
         /// <summary>
@@ -106,11 +157,11 @@ namespace TiltBrush
         {
             /// @brief Default sampling interval
             private const float k_SamplingInterval = 0.025f;
-            
-                        /// <summary>
+
+            /// <summary>
             /// The actual sampling interval on the style curve
             /// </summary>
-            public float SamplingInterval {get; private set;}
+            public float SamplingInterval { get; private set; }
 
             /// <summary>
             /// Report if the mapping is repetitive
@@ -119,7 +170,12 @@ namespace TiltBrush
             /// <remarks>
             /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
             /// </remarks>
-            public bool IsRepetitive {get; private set;}
+            public bool IsRepetitive { get; private set; }
+
+            /// <summary>
+            /// Define the threshold below which the mapping is considered repetitive
+            /// </summary>
+            private readonly float m_RepetitivityThreshold = 0.1f;
 
             /// @brief Offsets between each projection point on the base path
             /// and its predecessor
@@ -161,6 +217,9 @@ namespace TiltBrush
                 // Compute maximum offset
                 float maxOffsetAlongNormals = ComputeMaxOffsetInNormalDirection();
                 basePath.Smooth(maxOffsetAlongNormals);
+
+                // Check whether the mapping is repetitive
+                CheckForRepetitivity();
 
                 // Compute offsets along base path
                 ComputeOffsetsAlongBasePath();
@@ -331,6 +390,79 @@ namespace TiltBrush
                 }
 
                 return maxOffset;
+            }
+
+            /// <summary>
+            /// Check if the mapping is repetitive
+            /// </summary>
+            /// 
+            /// <remarks>
+            /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
+            /// </remarks>
+            /// 
+            private void CheckForRepetitivity()
+            {
+                IsRepetitive = Math.Min(MatchBeginningAndEnd(m_BasePath), MatchBeginningAndEnd(m_StyleCurve)) < m_RepetitivityThreshold;
+            }
+
+            /// <summary>
+            /// Compute distance between beginning and end of Mapping
+            /// </summary>
+            /// 
+            /// <remarks>
+            /// Mirrors beginning and ending at the normal/binormal plane of the base path or style curve
+            /// </remarks>
+            /// 
+            /// <param name="curve">
+            /// The curve at whose normal/binormal plane to mirror at
+            /// </param>
+            /// 
+            /// <returns>
+            /// The distance between beginning and end of Mapping
+            /// </returns>
+            private float MatchBeginningAndEnd(Curve curve)
+            {
+                Vector3[] beginning =
+                {
+                    mirrorPointAtPlane(Inflate(m_Mapping[2]).Item2, curve.PositionAt(0), curve.FirstDerivativeAt(0).normalized),
+                    mirrorPointAtPlane(Inflate(m_Mapping[1]).Item2, curve.PositionAt(0), curve.FirstDerivativeAt(0).normalized),
+                    Inflate(m_Mapping[0]).Item2,
+                    Inflate(m_Mapping[1]).Item2,
+                    Inflate(m_Mapping[2]).Item2
+                };
+
+                Vector3[] ending =
+                {
+                    Inflate(m_Mapping[^3]).Item2,
+                    Inflate(m_Mapping[^2]).Item2,
+                    Inflate(m_Mapping[^1]).Item2,
+                    mirrorPointAtPlane(Inflate(m_Mapping[^2]).Item2, curve.PositionAt(curve.ArcLength()), m_BasePath.FirstDerivativeAt(curve.ArcLength()).normalized),
+                    mirrorPointAtPlane(Inflate(m_Mapping[^3]).Item2, curve.PositionAt(curve.ArcLength()), m_BasePath.FirstDerivativeAt(curve.ArcLength()).normalized),
+                };
+
+                Vector3 offset = ending[2] - beginning[2];
+
+                for (int i = 0; i < ending.Length; ++i)
+                {
+                    ending[i] -= offset;
+                }
+
+                float distance = 0;
+                for (int i = 0; i < beginning.Length; ++i)
+                {
+                    distance += Vector3.Distance(beginning[i], ending[i]);
+                }
+                distance /= beginning.Length;
+
+                return distance;
+            }
+
+            static Vector3 mirrorPointAtPlane(Vector3 toProject, Vector3 pointOnPlane, Vector3 normal)
+            {
+                Vector3 toPoint = toProject - pointOnPlane;
+                float offsetFromPlane = Vector3.Dot(toPoint, normal);
+                Vector3 offsetVector = offsetFromPlane * normal;
+                return toProject - 2 * offsetVector;
             }
 
             /// <summary>
@@ -536,56 +668,6 @@ namespace TiltBrush
                 LastIndex = index;
 
                 return true;
-            }
-
-            /// <summary>
-            /// Inflate an association to create a point on the style curve 
-            /// and a projected point on the base path
-            /// </summary>
-            /// 
-            /// <remarks>
-            /// /// Converts an association (arc length position and normal offset pair)
-            /// into a pair of points: The projected point on the base path 
-            /// and knot point on the style curve. The latter is obtained
-            /// by walking from the base path along the smoothed normal vector.
-            /// </remarks>
-            /// 
-            /// <param name="association">
-            /// Point with x = arc length position, y = offset along smooth normal
-            /// </param>
-            /// 
-            /// <returns>
-            /// Pair of points: first = base point, second = style curve point
-            /// </returns>
-            public Tuple<Vector3, Vector3> Inflate(Vector3 association)
-            {
-                Vector3 basePoint =
-                    m_BasePath.PositionAt(association.x);
-
-                Vector3 normal =
-                    m_BasePath.SmoothNormalAt(association.x);
-                Vector3 tangent =
-                    m_BasePath.SmoothTangentVectorAt(association.x);
-                Vector3 binormal = Vector3.Cross(normal, tangent);
-
-                Vector3 toPoint =
-                    Vector3.Scale(
-                        normal.normalized,
-                        new Vector3(
-                            association.y,
-                            association.y,
-                            association.y))
-                            +
-                    Vector3.Scale(
-                        binormal.normalized,
-                        new Vector3(
-                            association.z,
-                            association.z,
-                            association.z));
-
-                return new Tuple<Vector3, Vector3>(
-                    basePoint,
-                    basePoint + toPoint);
             }
         }
     }
