@@ -31,10 +31,10 @@ namespace TiltBrush
     /// </remarks>
     public partial class MarkovPen
     {
-        /// <summary>
-        /// Example mapping containing the user-given base path and style curve for training
+        ///<summary>
+        /// The Markov model used for random synthesis
         /// </summary>
-        private readonly ExampleMapping m_ExampleMapping;
+        private MarkovModel m_Model= null;
         /// <summary>
         /// The target mapping used for synthesis
         /// </summary>
@@ -65,13 +65,16 @@ namespace TiltBrush
             Curve styleCurve = new Curve(styleCurveControlPoints);
             Debug.Log("MarkovPen: Arclength of example style curve: " + styleCurve.ArcLength());
 
-            m_ExampleMapping = new ExampleMapping(basePath, styleCurve);
-            Debug.Log("MarkovPen: Sampling interval on style curve: " + m_ExampleMapping.SamplingInterval);
-            Debug.Log("MarkovPen: Maximum offset along normals: " + m_ExampleMapping.GetMaxOffsetAlongNormals());
-            Debug.Log("MarkovPen: Mapping is " + (m_ExampleMapping.IsRepetitive? "" : "NOT") + " repetitive");
-            Debug.Log("MarkovPen: Mapping size: " + m_ExampleMapping.Size());
+            ExampleMapping exampleMapping = new ExampleMapping(basePath, styleCurve);
+            Debug.Log("MarkovPen: Sampling interval on style curve: " + exampleMapping.SamplingInterval);
+            Debug.Log("MarkovPen: Maximum offset along normals: " + exampleMapping.GetMaxOffsetAlongNormals());
+            Debug.Log("MarkovPen: Mapping is " + (exampleMapping.IsRepetitive ? "" : "NOT") + " repetitive");
+            Debug.Log("MarkovPen: Mapping size: " + exampleMapping.Size());
 
-            m_TargetMapping = new TargetMapping(m_ExampleMapping.GetMaxOffsetAlongNormals());
+            // Initialize the Markov model with the example mapping
+            m_Model = new MarkovChain(exampleMapping);
+
+            m_TargetMapping = new TargetMapping(m_Model.Mapping.GetMaxOffsetAlongNormals());
         }
 
         /// <summary>
@@ -94,7 +97,14 @@ namespace TiltBrush
         {
             m_TargetMapping.AddBasePoint(pointer.position, pointer.rotation * new Vector3(0.0f, 1.0f, 0.0f));
 
-            return m_SynthesisEngine.Reconstruct(m_ExampleMapping, m_TargetMapping);
+            if (true|| m_Model.Mapping.IsRepetitive)
+            {
+                return m_SynthesisEngine.Reconstruct(m_Model.Mapping, m_TargetMapping);
+            }
+            else
+            {
+                return m_SynthesisEngine.Synthesize((MarkovChain)m_Model, m_TargetMapping);
+            }
         }
 
         /// <summary>
@@ -106,7 +116,7 @@ namespace TiltBrush
         /// </remarks>
         public void NewLine()
         {
-            m_TargetMapping = new TargetMapping(m_ExampleMapping.GetMaxOffsetAlongNormals());
+            m_TargetMapping = new TargetMapping(m_Model.Mapping.GetMaxOffsetAlongNormals());
         }
 
         /// <summary>
@@ -118,7 +128,7 @@ namespace TiltBrush
         /// </returns>
         public bool IsTrained()
         {
-            return m_ExampleMapping != null;
+            return m_Model != null;
         }
     }
 }

@@ -119,7 +119,7 @@ namespace TiltBrush
             /// <remarks>
             /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
             /// </remarks>
-            public bool IsRepetitive= true;// {get; private set;}
+            public bool IsRepetitive {get; private set;}
 
             /// @brief Offsets between each projection point on the base path
             /// and its predecessor
@@ -364,6 +364,12 @@ namespace TiltBrush
                     m_OffsetsAlongBasePath.RemoveAt(
                         m_OffsetsAlongBasePath.Count - 1);
                     m_Mapping.RemoveAt(m_Mapping.Count - 1);
+                }
+                else
+                {
+                    m_OffsetsAlongBasePath.Insert(
+                        0,
+                        m_Mapping[0].x + (m_BasePath.ArcLength() - m_Mapping.Last().x));
                 }
             }
         }
