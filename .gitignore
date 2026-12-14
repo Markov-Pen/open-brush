@@ -29,8 +29,7 @@
 /*.userprefs
 .vsconfig
 .vs
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 
 # Generated files in TiltBrushCpp project
 /Support/TiltBrushCpp/x64
