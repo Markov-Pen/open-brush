@@ -139,12 +139,29 @@ namespace TiltBrush
                 return;
             }
 
+            bool shouldDraw = CanDraw();
+
+            if (shouldDraw)
+            {
+                // Apply the tool-specific filter to the raw panel coordinates.
+                // The base path remains unchanged, while the style curve
+                // uses Elasticurve smoothing.
+                Vector2 filteredPoint = FilterPanelPoint(panelPoint);
+
+                // Convert the difference between the filtered and original
+                // panel positions into a world-space offset.
+                // This preserves the original hit depth on the drawing panel.
+                drawingWorldPoint += drawingPanel.transform.rotation *
+                    (Vector3)(filteredPoint - panelPoint);
+
+                // Record the same filtered position that the brush displays.
+                panelPoint = filteredPoint;
+            }
+
             pointerManager.SetPointerTransform(
                 InputManager.ControllerName.Brush,
                 drawingWorldPoint,
                 drawingPanel.transform.rotation);
-
-            bool shouldDraw = CanDraw();
 
             // Restore pointer visibility after UI interaction.
             pointerManager.RequestPointerRendering(!m_ToolHidden);
@@ -170,6 +187,16 @@ namespace TiltBrush
             }
 
             SetDrawingActive(shouldDraw);
+        }
+
+        /// <summary>
+        /// Filters the drawing position in panel coordinates.
+        /// By default, the original point is returned unchanged.
+        /// Subclasses can override this method to apply smoothing.
+        /// </summary>
+        protected virtual Vector2 FilterPanelPoint(Vector2 point)
+        {
+            return point;
         }
 
         /// <summary>
@@ -236,7 +263,7 @@ namespace TiltBrush
         /// <summary>
         /// Determines whether the current input allows drawing.
         /// </summary>
-        private bool CanDraw()
+        protected bool CanDraw()
         {
             return m_brushTrigger &&
                 !m_ToolHidden &&
