@@ -32,6 +32,10 @@ namespace TiltBrush
     public partial class MarkovPen
     {
         ///<summary>
+        /// Specifies whether to use random synthesis or exact reproduction
+        /// </summary>
+        public bool Randomize = true;// {get; private set;}
+        ///<summary>
         /// The Markov model used for random synthesis
         /// </summary>
         private MarkovModel m_Model= null;
@@ -97,13 +101,13 @@ namespace TiltBrush
         {
             m_TargetMapping.AddBasePoint(pointer.position, pointer.rotation * new Vector3(0.0f, 1.0f, 0.0f));
 
-            if (true|| m_Model.Mapping.IsRepetitive)
+            if (Randomize)
             {
-                return m_SynthesisEngine.Reconstruct(m_Model.Mapping, m_TargetMapping);
+                return m_SynthesisEngine.Synthesize((MarkovChain)m_Model, m_TargetMapping);
             }
             else
             {
-                return m_SynthesisEngine.Synthesize((MarkovChain)m_Model, m_TargetMapping);
+                return m_SynthesisEngine.Reconstruct(m_Model.Mapping, m_TargetMapping);
             }
         }
 
