@@ -50,7 +50,10 @@ namespace TiltBrush
             FlyTool,
             ScriptedTool = 6001,
             SnipTool = 11000,
-            JoinTool = 11001
+            JoinTool = 11001,
+            MarkovPenTool = 20000,
+            MarkovPenExampleBaseCurveTool = 20001,
+            MarkovPenExampleStyleCurveTool = 20002
         }
         public ToolType m_Type;
 
