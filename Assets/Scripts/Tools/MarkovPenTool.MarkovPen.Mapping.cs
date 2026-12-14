@@ -15,7 +15,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using UnityEngine;
+using Vector3 = UnityEngine.Vector3;
 
 namespace TiltBrush
 {
@@ -32,13 +34,13 @@ namespace TiltBrush
             protected BasePath m_BasePath;
             /// <summary> 
             /// The style curve
-            /// </summary>
+            /// <summary>
             protected Curve m_StyleCurve;
 
             /// <summary>
             /// The actual mapping containing associations between style curve and base path
             /// </summary>
-            protected List<Vector2> m_Mapping = new();
+            protected List<Vector3> m_Mapping = new();
 
             /// <summary>
             /// Request the size of a mapping
@@ -59,7 +61,7 @@ namespace TiltBrush
             /// <returns>
             /// The last association in the Mapping
             /// </returns>
-            public Vector2 Last()
+            public Vector3 Last()
             {
                 return m_Mapping.Last();
             }
@@ -81,13 +83,11 @@ namespace TiltBrush
             /// </summary>
             /// 
             /// <param name="index">
-            /// The index of the association to retrieve
-            /// </param>
-            ///
+            /// The index of the association to retrieve</param>
             /// <returns>
             /// A Vector2 representing the association (x = arc length position, y = offset)
             /// </returns>
-            public Vector2 GetAssociation(int index)
+            public Vector3 GetAssociation(int index)
             {
                 return m_Mapping[index];
             }
@@ -104,18 +104,13 @@ namespace TiltBrush
         /// </remarks>
         public class ExampleMapping : Mapping
         {
-            /// <summary>
-            /// Default sampling interval
-            /// </summary>
+            /// @brief Default sampling interval
             private const float k_SamplingInterval = 0.025f;
-            /// <summary>
-            /// Actual sampling interval
-            /// </summary>
+            /// @brief Actual sampling interval
             private float m_SamplingInterval = k_SamplingInterval;
 
-            /// <summary>
-            /// Offsets between each projection point on the base path and its predecessor
-            /// </summary>
+            /// @brief Offsets between each projection point on the base path
+            /// and its predecessor
             private List<float> m_OffsetsAlongBasePath;
 
             /// <summary>
@@ -195,11 +190,12 @@ namespace TiltBrush
             /// <returns>
             /// Point with x = arc length distance to predecessor, y = offset along smooth normal
             /// </returns>
-            public Vector2 GetOffsets(int index)
+            public Vector3 GetOffsets(int index)
             {
-                return new Vector2(
+                return new Vector3(
                     m_OffsetsAlongBasePath[index],
-                    m_Mapping[index].y);
+                    m_Mapping[index].y,
+                    m_Mapping[index].z);
             }
 
             /// <summary>
@@ -212,86 +208,6 @@ namespace TiltBrush
             public float GetMaxOffsetAlongNormals()
             {
                 return m_BasePath.Tap;
-            }
-
-            /// <summary>
-            /// Retrieves the window of associations around a center association.
-            /// </summary>
-            ///
-            /// <remarks>
-            /// Fills the window symmetrically around the association at the
-            /// center index. The mapping is cyclic: Positions before the first
-            /// association continue at the end of the mapping, and positions
-            /// behind the last association continue at its start. The arc length
-            /// of such an association is shifted by the period length, which is
-            /// the arc length from the first to the last association plus the
-            /// offset across the seam.
-            /// The mapping needs at least as many associations as the window
-            /// size, so a position wraps around at most once.
-            /// </remarks>
-            ///
-            /// <param name="center">
-            /// The index of the association in the center of the window.
-            /// </param>
-            /// <param name="window">
-            /// The window to be filled; its length defines the window size.
-            /// </param>
-            ///
-            /// <exception cref="ArgumentNullException">
-            /// The window is null.
-            /// </exception>
-            /// <exception cref="ArgumentException">
-            /// The window has an even size.
-            /// </exception>
-            /// <exception cref="InvalidOperationException">
-            /// The mapping has fewer associations than the window size.
-            /// </exception>
-            public void RetrieveAssociationWindow(int center, Vector2[] window)
-            {
-                if (window == null)
-                {
-                    throw new ArgumentNullException(nameof(window));
-                }
-
-                if (window.Length % 2 == 0)
-                {
-                    throw new ArgumentException("The window size must be odd.", nameof(window));
-                }
-
-                if (m_Mapping.Count < window.Length)
-                {
-                    throw new InvalidOperationException(
-                        "The mapping needs at least as many associations as the window size.");
-                }
-
-                int halfWidth = window.Length / 2;
-
-                // Arc length of one full revolution around the cyclic mapping.
-                float period =
-                    m_Mapping[m_Mapping.Count - 1].x - m_Mapping[0].x + m_OffsetsAlongBasePath[0];
-
-                for (int i = 0; i < window.Length; ++i)
-                {
-                    // Position of the association in the mapping.
-                    int position = center - halfWidth + i;
-
-                    if (position < 0)
-                    {
-                        // Before the first association: Continue at the end, one period earlier.
-                        window[i] = m_Mapping[position + m_Mapping.Count];
-                        window[i].x -= period;
-                    }
-                    else if (position >= m_Mapping.Count)
-                    {
-                        // Behind the last association: Continue at the start, one period later.
-                        window[i] = m_Mapping[position - m_Mapping.Count];
-                        window[i].x += period;
-                    }
-                    else
-                    {
-                        window[i] = m_Mapping[position];
-                    }
-                }
             }
 
             /// <summary>
@@ -382,27 +298,27 @@ namespace TiltBrush
             /// </param>
             private void ComputeMapping(List<Vector3> samples, List<float> projections)
             {
-                m_Mapping = new();
+                m_Mapping = new List<Vector3>();
 
                 for (int i = 0; i < samples.Count; ++i)
                 {
                     Vector3 basePoint = m_BasePath.PositionAt(projections[i]);
 
-                    Vector3 smoothNormal =
+                    Vector3 tangentVector =
+                        m_BasePath.SmoothTangentVectorAt(projections[i]);
+                    Vector3 normal =
                         m_BasePath.SmoothNormalAt(projections[i]);
+                    Vector3 binormal = Vector3.Cross(normal, tangentVector);
 
                     Vector3 toSample = samples[i] - basePoint;
 
                     float offsetAlongNormal =
-                        Vector3.Distance(basePoint, samples[i]);
-
-                    if (Vector3.Dot(smoothNormal, toSample) < 0)
-                    {
-                        offsetAlongNormal *= -1;
-                    }
+                        Vector3.Dot(normal.normalized, toSample);
+                    float offsetAlongBinormal =
+                        Vector3.Dot(binormal.normalized, toSample);
 
                     m_Mapping.Add(
-                        new Vector2(projections[i], offsetAlongNormal));
+                        new Vector3(projections[i], offsetAlongNormal, offsetAlongBinormal));
                 }
             }
 
@@ -521,7 +437,7 @@ namespace TiltBrush
             /// <returns>
             /// true if successful, false if the generated association is beyond the end of the base path
             /// </returns>
-            public bool Apply(Vector2 offsets, int index)
+            public bool Apply(Vector3 offsets, int index)
             {
                 // Compute new arcLength position
                 float l =
@@ -536,7 +452,7 @@ namespace TiltBrush
                 }
 
                 // Add new association to the mapping
-                m_Mapping.Add(new Vector2(l, offsets.y));
+                m_Mapping.Add(new Vector3(l, offsets.y, offsets.z));
 
                 m_StyleCurve.AddControlPoint(
                     Inflate(m_Mapping.Last()).Item2);
@@ -565,13 +481,16 @@ namespace TiltBrush
             /// <returns>
             /// Pair of points: first = base point, second = style curve point
             /// </returns>
-            public Tuple<Vector3, Vector3> Inflate(Vector2 association)
+            public Tuple<Vector3, Vector3> Inflate(Vector3 association)
             {
                 Vector3 basePoint =
                     m_BasePath.PositionAt(association.x);
 
                 Vector3 normal =
                     m_BasePath.SmoothNormalAt(association.x);
+                Vector3 tangent =
+                    m_BasePath.SmoothTangentVectorAt(association.x);
+                Vector3 binormal = Vector3.Cross(normal, tangent);
 
                 Vector3 toPoint =
                     Vector3.Scale(
@@ -579,7 +498,14 @@ namespace TiltBrush
                         new Vector3(
                             association.y,
                             association.y,
-                            association.y));
+                            association.y))
+                            +
+                    Vector3.Scale(
+                        binormal.normalized,
+                        new Vector3(
+                            association.z,
+                            association.z,
+                            association.z));
 
                 return new Tuple<Vector3, Vector3>(
                     basePoint,
