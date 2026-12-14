@@ -200,37 +200,37 @@ namespace TiltBrush
             /// Returns extrapolated positions when l is outside the curve range.
             /// </remarks>
             /// 
-            /// <param name="l">  
+            /// <param name="arcLengthPosition">  
             /// Arc length position (may be negative or beyond the arc length of the curve)
             /// </param>
             /// 
             /// <returns>
             /// 3D Point at the specified arc length position
             /// </returns>
-            public Vector3 PositionAt(float l)
+            public Vector3 PositionAt(float arcLengthPosition)
             {
-                if (l < 0)
+                if (arcLengthPosition < 0)
                 {
                     Vector3[] firstSegment = GetSegmentPositions(0);
                     Vector3 tangent = ComputeTangentsAtEndpoints(firstSegment).Item1;
 
-                    return m_ControlPoints[0] + l * tangent.normalized;
+                    return m_ControlPoints[0] + arcLengthPosition * tangent.normalized;
                 }
 
-                if (l >= m_ArcLengthPositions.Last())
+                if (arcLengthPosition >= m_ArcLengthPositions.Last())
                 {
                     Vector3[] lastSegment = GetSegmentPositions(m_ControlPoints.Count - 2);
                     Vector3 tangent = ComputeTangentsAtEndpoints(lastSegment).Item2;
 
                     return m_ControlPoints[^1] +
-                           (l - m_ArcLengthPositions.Last()) * tangent.normalized;
+                           (arcLengthPosition - m_ArcLengthPositions.Last()) * tangent.normalized;
                 }
 
-                float t = TimeAt(l);
+                float time = TimeAt(arcLengthPosition);
 
-                Vector3[] segment = GetSegmentPositions(SegmentIndex(t));
+                Vector3[] segment = GetSegmentPositions(SegmentIndex(time));
 
-                return Interpolate(segment, SegmentTime(t));
+                return Interpolate(segment, SegmentTime(time));
             }
 
             /// <summary> 
@@ -241,32 +241,32 @@ namespace TiltBrush
             /// Returns the tangent vector at the specified arc length position.
             /// </remarks>
             /// 
-            /// <param name="l">
+            /// <param name="arcLengthPosition">
             /// Arc length position (may be negative or beyond the arc length of the base path)
             /// </param>
             /// 
             /// <returns> 
             /// Derivative vector at the specified position
             /// </returns>
-            public Vector3 FirstDerivativeAt(float l)
+            public Vector3 FirstDerivativeAt(float arcLengthPosition)
             {
-                if (l <= 0)
+                if (arcLengthPosition <= 0)
                 {
                     Vector3[] firstSegment = GetSegmentPositions(0);
                     return ComputeTangentsAtEndpoints(firstSegment).Item1;
                 }
 
-                if (l >= m_ArcLengthPositions.Last())
+                if (arcLengthPosition >= m_ArcLengthPositions.Last())
                 {
                     Vector3[] lastSegment = GetSegmentPositions(m_ControlPoints.Count - 2);
                     return ComputeTangentsAtEndpoints(lastSegment).Item2;
                 }
 
-                float t = TimeAt(l);
+                float time = TimeAt(arcLengthPosition);
 
-                Vector3[] segment = GetSegmentPositions(SegmentIndex(t));
+                Vector3[] segment = GetSegmentPositions(SegmentIndex(time));
 
-                return EvaluateFirstDerivative(segment, SegmentTime(t));
+                return EvaluateFirstDerivative(segment, SegmentTime(time));
             }
 
             /// <summary> 
@@ -375,7 +375,7 @@ namespace TiltBrush
             /// Compute the local time value within a curve segment based on the global one
             /// </summary>
             /// 
-            /// <param name="t"> 
+            /// <param name="time"> 
             /// The global time value.
             /// </param>
             /// 
@@ -383,25 +383,25 @@ namespace TiltBrush
             /// The local time value within the curve segment 
             /// (ranging between 0 and 1).
             /// </returns>
-            protected float SegmentTime(float t)
+            protected float SegmentTime(float time)
             {
-                return t % 1;
+                return time % 1;
             }
 
             /// <summary> 
             /// Compute the integer segment index from the given global time value
             /// </summary>
             /// 
-            /// <param name="t">
+            /// <param name="time">
             /// The global time value
             /// </param>
             /// 
             /// <returns>
             /// The rounded down integer value of 't'
             /// </returns>
-            protected int SegmentIndex(float t)
+            protected int SegmentIndex(float time)
             {
-                return Mathf.FloorToInt(t);
+                return Mathf.FloorToInt(time);
             }
 
             /// <summary> 
@@ -412,28 +412,28 @@ namespace TiltBrush
             /// Computes the time value corresponding to a given arc length position
             /// </remarks>
             /// 
-            /// <param name="l"> 
+            /// <param name="arcLengthPosition"> 
             /// Specified arc length position
             /// </param>
             /// 
             /// <returns> 
             /// Time value corresponding to arc length position
             /// </returns>
-            protected float TimeAt(float l)
+            protected float TimeAt(float arcLengthPosition)
             {
                 int i = 0;
 
                 while (i < m_ArcLengthPositions.Count - 2 &&
-                       l >= m_ArcLengthPositions[i + 1])
+                       arcLengthPosition >= m_ArcLengthPositions[i + 1])
                 {
                     i++;
                 }
 
-                float t =
-                    (l - m_ArcLengthPositions[i]) /
+                float time =
+                    (arcLengthPosition - m_ArcLengthPositions[i]) /
                     (m_ArcLengthPositions[i + 1] - m_ArcLengthPositions[i]);
 
-                return i + t;
+                return i + time;
             }
 
             /// <summary> 

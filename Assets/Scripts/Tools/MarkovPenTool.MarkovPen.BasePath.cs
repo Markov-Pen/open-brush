@@ -36,7 +36,7 @@ namespace TiltBrush
             /// <summary>
             /// The tap (half-window size) used for normal smoothing
             /// </summary>
-            public float Tap { get; private set; }
+            public float HalfWidth { get; private set; }
 
             /// <summary> 
             /// The list of up vectors for each knot
@@ -62,16 +62,16 @@ namespace TiltBrush
             /// Creates a new target base path with initially no knots and zero arc length.
             /// </remarks>
             /// 
-            /// <param name="smoothingTap">  
-            /// The tap (half window size) for normal smoothing
+            /// <param name="halfWidth">  
+            /// The half window size for normal smoothing
             /// </param>
             /// <param name="responsiveness">
             /// Responsiveness parameter controlling Elasticurve smoothing 
             /// (default: 0.75).
             /// </param>
-            public BasePath(float smoothingTap, float responsiveness = 0.75f) : base(responsiveness)
+            public BasePath(float halfWidth, float responsiveness = 0.75f) : base(responsiveness)
             {
-                Tap = smoothingTap;
+                HalfWidth = halfWidth;
             }
 
             /// <summary> 
@@ -118,12 +118,13 @@ namespace TiltBrush
                         ? (0.25f * upVector + 0.75f * m_UpVectors.Last()).normalized
                         : upVector);
 
+                // Need at least 4 control points to form a segment
                 if (m_ControlPoints.Count < 4)
                 {
                     return;
                 }
 
-                while (Tap <= m_ArcLengthPositions.Last() - m_ArcLengthPositions[m_SmoothNormals.Count])
+                while (HalfWidth <= m_ArcLengthPositions.Last() - m_ArcLengthPositions[m_SmoothNormals.Count])
                 {
                     int index = m_SmoothNormals.Count;
 
@@ -152,7 +153,7 @@ namespace TiltBrush
             /// </returns>
             public override float ArcLength()
             {
-                if (Tap == 0)
+                if (HalfWidth == 0)
                 {
                     return base.ArcLength();
                 }
@@ -164,39 +165,39 @@ namespace TiltBrush
             /// Set the tap (half-window size) used for normal smoothing
             /// </summary>
             /// 
-            /// <param name="tap">
-            /// The smoothing tap
+            /// <param name="halfWidth">
+            /// The half-width of the smoothing filter
             /// </param>
-            public void Smooth(float tap)
+            public void Smooth(float halfWidth)
             {
-                Tap = tap;
+                HalfWidth = halfWidth;
             }
 
             /// <summary>
             /// Evaluate smoothed normal vector at given arc length position
             /// </summary>
             /// 
-            /// <param name="l"> 
+            /// <param name="arcLengthPosition"> 
             /// Arc length position (may be negative or beyond the arc length of the base path)
             /// </param>
             /// 
             /// <returns>
             /// Smoothed normal vector
             /// </returns>
-            public Vector3 SmoothTangentVectorAt(float l)
+            public Vector3 SmoothTangentVectorAt(float arcLengthPosition)
             {
-                if (l <= 0)
+                if (arcLengthPosition <= 0)
                 {
                     return m_SmoothTangentVectors[0];
                 }
 
-                if (l >= m_ArcLengthPositions.Last())
+                if (arcLengthPosition >= m_ArcLengthPositions.Last())
                 {
                     return m_SmoothTangentVectors.Last();
                 }
 
-                float t = TimeAt(l);
-                int index = SegmentIndex(t);
+                float time = TimeAt(arcLengthPosition);
+                int index = SegmentIndex(time);
 
                 Vector3[] smoothTangentVectors =
                 {
@@ -210,34 +211,34 @@ namespace TiltBrush
                         m_SmoothTangentVectors[index + 2].normalized,
                 };
 
-                return Interpolate(smoothTangentVectors, SegmentTime(t));
+                return Interpolate(smoothTangentVectors, SegmentTime(time));
             }
 
             /// <summary>
             /// Evaluate smoothed normal vector at given arc length position
             /// </summary>
             /// 
-            /// <param name="l"> 
+            /// <param name="arcLengthPosition"> 
             /// Arc length position (may be negative or beyond the arc length of the base path)
             /// </param>
             /// 
             /// <returns>
             /// Smoothed normal vector
             /// </returns>
-            public Vector3 SmoothNormalAt(float l)
+            public Vector3 SmoothNormalAt(float arcLengthPosition)
             {
-                if (l <= 0)
+                if (arcLengthPosition <= 0)
                 {
                     return m_SmoothNormals[0];
                 }
 
-                if (l >= m_ArcLengthPositions.Last())
+                if (arcLengthPosition >= m_ArcLengthPositions.Last())
                 {
                     return m_SmoothNormals.Last();
                 }
 
-                float t = TimeAt(l);
-                int index = SegmentIndex(t);
+                float time = TimeAt(arcLengthPosition);
+                int index = SegmentIndex(time);
 
                 Vector3[] smoothNormals =
                 {
@@ -251,7 +252,7 @@ namespace TiltBrush
                         m_SmoothNormals[index + 2].normalized,
                 };
 
-                return Interpolate(smoothNormals, SegmentTime(t));
+                return Interpolate(smoothNormals, SegmentTime(time));
             }
 
             /// <summary>
@@ -268,11 +269,11 @@ namespace TiltBrush
             private Vector3 ComputeSmoothTangentVector(int index)
             {
                 float center = m_ArcLengthPositions[index];
-                float windowSize = 2 * Tap + 1;
+                float windowSize = 2 * HalfWidth + 1;
 
                 Vector3 smoothTangentVector = Vector3.zero;
                 // Add up tangent vectors
-                for (float l = center - Tap; l <= center + Tap; l += (1.0f / windowSize))
+                for (float l = center - HalfWidth; l <= center + HalfWidth; l += (1.0f / windowSize))
                 {
                     smoothTangentVector += FirstDerivativeAt(l).normalized;
                 }
@@ -412,12 +413,7 @@ namespace TiltBrush
                 double d1 = Shoot(point, l1);
                 double d2 = Shoot(point, l2);
 
-                if (d1 < 0.0 && d2 < 0.0)
-                {
-                    return;
-                }
-
-                if (d1 > 0.0 && d2 > 0.0)
+                if ((d1 < 0.0 && d2 < 0.0) ||  (d1 > 0.0 && d2 > 0.0))
                 {
                     return;
                 }
@@ -449,17 +445,17 @@ namespace TiltBrush
             /// <param name="point"> 
             /// The point to project
             /// </param>
-            /// <param name="l">
+            /// <param name="arcLengthPosition">
             /// Arc length position at which the smooth normal is to be evaluated
             /// </param>
             /// 
             /// <returns> 
             /// Signed distance to the normal line at l
             /// </returns>
-            private float Shoot(Vector3 point, float l)
+            private float Shoot(Vector3 point, float arcLengthPosition)
             {
-                Vector3 toPoint = point - PositionAt(l);
-                Vector3 tangentDirection = SmoothTangentVectorAt(l).normalized;
+                Vector3 toPoint = point - PositionAt(arcLengthPosition);
+                Vector3 tangentDirection = SmoothTangentVectorAt(arcLengthPosition).normalized;
 
                 // Compute signed distance to plane spanned by smooth normal and smooth binormal
                 return Vector3.Dot(tangentDirection, toPoint);

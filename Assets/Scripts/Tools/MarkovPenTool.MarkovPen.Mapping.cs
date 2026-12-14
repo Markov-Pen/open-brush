@@ -106,8 +106,20 @@ namespace TiltBrush
         {
             /// @brief Default sampling interval
             private const float k_SamplingInterval = 0.025f;
-            /// @brief Actual sampling interval
-            private float m_SamplingInterval = k_SamplingInterval;
+            
+                        /// <summary>
+            /// The actual sampling interval on the style curve
+            /// </summary>
+            public float SamplingInterval {get; private set;}
+
+            /// <summary>
+            /// Report if the mapping is repetitive
+            /// </summary>
+            /// 
+            /// <remarks>
+            /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
+            /// </remarks>
+            public bool IsRepetitive= true;// {get; private set;}
 
             /// @brief Offsets between each projection point on the base path
             /// and its predecessor
@@ -130,17 +142,15 @@ namespace TiltBrush
 
             public ExampleMapping(BasePath basePath, Curve styleCurve)
             {
-                Debug.Log("MarkovPen: compute Mapping");
 
                 m_BasePath = basePath;
                 m_StyleCurve = styleCurve;
 
                 // Compute sampling interval
-                float samplingInterval = ComputeSamplingInterval();
-                Debug.Log("MarkovPen: Sampling interval on style curve: " + samplingInterval);
+                SamplingInterval = ComputeSamplingInterval();
 
                 // Sample style curve
-                List<Vector3> samples = SampleStyleCurve(samplingInterval);
+                List<Vector3> samples = SampleStyleCurve(SamplingInterval);
 
                 // Project samples onto base path
                 List<float> projections = Project(samples);
@@ -151,28 +161,9 @@ namespace TiltBrush
                 // Compute maximum offset
                 float maxOffsetAlongNormals = ComputeMaxOffsetInNormalDirection();
                 basePath.Smooth(maxOffsetAlongNormals);
-                Debug.Log("MarkovPen: Filter tap for normal smoothing: " + maxOffsetAlongNormals);
 
                 // Compute offsets along base path
                 ComputeOffsetsAlongBasePath();
-
-                Debug.Log("MarkovPen: Mapping size: " + m_Mapping.Count);
-            }
-
-            /// <summary>
-            /// Report if the mapping is repetitive
-            /// </summary>
-            /// 
-            /// <remarks>
-            /// If the beginning of the mapping fits its end, the mapping can be repeated cyclically.
-            /// </remarks>
-            /// 
-            /// <returns>
-            /// true if the mapping is repetitive, false otherwise
-            /// </returns>
-            public bool IsRepetitive()
-            {
-                return true;
             }
 
             /// <summary>
@@ -207,7 +198,7 @@ namespace TiltBrush
             /// </returns>
             public float GetMaxOffsetAlongNormals()
             {
-                return m_BasePath.Tap;
+                return m_BasePath.HalfWidth;
             }
 
             /// <summary>
@@ -222,12 +213,12 @@ namespace TiltBrush
             /// <returns>
             /// The adjusted sampling interval
             /// </returns>
-            public float ComputeSamplingInterval()
+            private float ComputeSamplingInterval()
             {
                 int numSamples =
-                    Mathf.RoundToInt(m_StyleCurve.ArcLength() / m_SamplingInterval);
+                    Mathf.RoundToInt(m_StyleCurve.ArcLength() / k_SamplingInterval);
 
-                numSamples = Math.Max(numSamples, 5);
+                numSamples = Math.Max(numSamples, 6);
 
                 return m_StyleCurve.ArcLength() / numSamples;
             }
@@ -248,7 +239,7 @@ namespace TiltBrush
                 List<Vector3> samples = new();
 
                 int numSamples =
-                    Mathf.RoundToInt(m_StyleCurve.ArcLength() / m_SamplingInterval) + 1;
+                    Mathf.RoundToInt(m_StyleCurve.ArcLength() / samplingInterval) + 1;
 
                 for (int i = 0; i < numSamples; i++)
                 {
@@ -361,9 +352,8 @@ namespace TiltBrush
                 }
 
                 // Start and end point in mapping match
-                if (IsRepetitive())
+                if (IsRepetitive)
                 {
-                    Debug.Log("MarkovPen: Mapping is repetitive");
 
                     // Offset of last point becomes that of first
                     m_OffsetsAlongBasePath.Insert(
@@ -440,19 +430,19 @@ namespace TiltBrush
             public bool Apply(Vector3 offsets, int index)
             {
                 // Compute new arcLength position
-                float l =
+                float arcLengthPosition =
                     IsEmpty()
                         ? 0
                         : m_Mapping.Last().x + offsets.x;
 
                 // Check if new arcLength position exceeds the arcLength of the base path
-                if (l >= m_BasePath.ArcLength())
+                if (arcLengthPosition >= m_BasePath.ArcLength())
                 {
                     return false;
                 }
 
                 // Add new association to the mapping
-                m_Mapping.Add(new Vector3(l, offsets.y, offsets.z));
+                m_Mapping.Add(new Vector3(arcLengthPosition, offsets.y, offsets.z));
 
                 m_StyleCurve.AddControlPoint(
                     Inflate(m_Mapping.Last()).Item2);

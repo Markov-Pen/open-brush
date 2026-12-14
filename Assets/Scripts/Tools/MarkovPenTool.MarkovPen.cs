@@ -66,6 +66,11 @@ namespace TiltBrush
             Debug.Log("MarkovPen: Arclength of example style curve: " + styleCurve.ArcLength());
 
             m_ExampleMapping = new ExampleMapping(basePath, styleCurve);
+            Debug.Log("MarkovPen: Sampling interval on style curve: " + m_ExampleMapping.SamplingInterval);
+            Debug.Log("MarkovPen: Maximum offset along normals: " + m_ExampleMapping.GetMaxOffsetAlongNormals());
+            Debug.Log("MarkovPen: Mapping is " + (m_ExampleMapping.IsRepetitive? "" : "NOT") + " repetitive");
+            Debug.Log("MarkovPen: Mapping size: " + m_ExampleMapping.Size());
+
             m_TargetMapping = new TargetMapping(m_ExampleMapping.GetMaxOffsetAlongNormals());
         }
 
