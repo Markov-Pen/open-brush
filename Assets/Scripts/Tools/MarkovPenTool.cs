@@ -35,6 +35,12 @@ namespace TiltBrush
         private Tuple<Vector3, Quaternion> m_LastPointer = new(Vector3.zero, Quaternion.identity);
 
         /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="randomize"></param>
+        public Randomize(bool randomize) => m_MarkovPen.Randomize = randomize;
+
+        /// <summary>
         /// Activate or deactivate the Markov Pen tool
         /// </summary>
         /// 
