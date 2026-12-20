@@ -34,7 +34,7 @@ namespace TiltBrush
         ///<summary>
         /// Flag that states whether to apply random synthesis or exact reproduction
         /// </summary>
-        public bool Randomize { get; set; }
+        public static bool Randomize { get; set; } = true;
         ///<summary>
         /// The Markov model used for random synthesis
         /// </summary>

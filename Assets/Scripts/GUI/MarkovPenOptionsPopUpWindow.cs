@@ -1,4 +1,4 @@
-﻿// Copyright 2026 The Tilt Brush Authors
+﻿// Copyright 2026 Georgy Libov
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -21,6 +21,16 @@ namespace TiltBrush
     /// </summary>
     public class MarkovPenOptionsPopUpWindow : OptionsPopUpWindow
     {
+        [SerializeField]
+        private ActionToggleButton m_randomizerButton;
+
+        public override void Init(GameObject parent, string text)
+        {
+            base.Init(parent, text);
+            m_randomizerButton.ToggleState = MarkovPen.Randomize;
+        }
+
+
         /// <summary>
         /// Opens the 2D Markov Pen popup.
         /// </summary>
@@ -41,6 +51,15 @@ namespace TiltBrush
                 SketchControlsScript.GlobalCommands.MarkovPen3DOptions);
         }
 
+        public void Randomizer()
+        {
+            if (MarkovPenTool.Instance == null)
+            {
+                return;
+            }
+
+            MarkovPen.Randomize = m_randomizerButton.ToggleState;
+        }
         /// <summary>
         /// Closes the selection popup.
         /// </summary>

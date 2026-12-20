@@ -26,8 +26,6 @@ namespace TiltBrush
     {
 
         [Header("Drawing Tools")]
-        [SerializeField] private RadioButton m_BasePathButton;
-        [SerializeField] private RadioButton m_StyleCurveButton;
         [SerializeField] private BaseTool.ToolType m_BasePathTool;
         [SerializeField] private BaseTool.ToolType m_StyleCurveTool;
 
@@ -68,8 +66,7 @@ namespace TiltBrush
             }
 
 
-            m_BasePathButton.IsToggledOn = true;
-            m_StyleCurveButton.IsToggledOn = false;
+
             m_PointerColorBeforeMarkovDrawing = PointerManager.m_Instance.PointerColor;
 
             m_BasePathToolInstance.ClearPathPoints();
@@ -79,24 +76,6 @@ namespace TiltBrush
         }
 
 
-
-
-
-        /// <summary>
-        /// Activates the Markov pen base path tool.
-        /// </summary>
-        public void BasePathButton()
-        {
-            ActivateTool(m_BasePathTool);
-        }
-
-        /// <summary>
-        /// Activates the Markov pen style curve tool.
-        /// </summary>
-        public void StyleCurveButton()
-        {
-            ActivateTool(m_StyleCurveTool);
-        }
 
         /// <summary>
         /// Activates the specified Markov pen path tool.
@@ -210,11 +189,7 @@ namespace TiltBrush
             PanelManager.m_Instance.HidePanel(drawingPanel.Type);
             RequestClose(true);
 
-            if (baseCurvePoints.Count == 0 ||
-                styleCurvePoints.Count == 0)
-            {
-                return;
-            }
+
 
             if (save)
             {
@@ -238,8 +213,7 @@ namespace TiltBrush
             bool styleCurveFinished =
                 m_StyleCurveToolInstance != null &&
                 m_StyleCurveToolInstance.IsPathFinished;
-            Debug.Log($"basePathFinished: {basePathFinished}, styleCurveFinished: {styleCurveFinished}");
-            Debug.Log($"BasePathPoints: {m_BasePathToolInstance?.BasePathPoints.Count}, StyleCurvePoints: {m_StyleCurveToolInstance?.StyleCurvePoints.Count}");
+
             if (!basePathFinished && !styleCurveFinished)
             {
                 ShowError("Complete both the base path and the style curve.");
