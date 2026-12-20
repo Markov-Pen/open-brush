@@ -1,5 +1,4 @@
-﻿using System.Collections.Generic;
-using OpenBrush.Multiplayer;
+﻿using OpenBrush.Multiplayer;
 using UnityEngine;
 
 namespace TiltBrush
@@ -10,9 +9,41 @@ namespace TiltBrush
     /// </summary>
     public abstract class MarkovPenExampleTool : FreePaintTool
     {
-        private readonly List<(Vector3 Position, Quaternion Rotation)>
-            m_PathPoints = new();
 
+        // Prevent processing the same pointer position multiple times
+        // during a single Unity frame.
+        private int m_LastProcessedFrame = -1;
+
+        private Vector3 m_LastProcessedPoint;
+        private bool m_IsPanelStroke;
+
+        /// <summary>
+        /// Indicates whether the example tool has produced a valid,
+        /// completed curve.
+        /// </summary>
+        public abstract bool IsPathFinished { get; }
+
+        /// <summary>
+        /// Clears the current example without modifying previously
+        /// submitted curve objects.
+        /// </summary>
+        public abstract void ClearPath();
+
+        /// <summary>
+        /// Initializes the data required for a new example stroke.
+        /// </summary>
+        protected abstract void BeginPath();
+
+        /// <summary>
+        /// Processes a new drawing position and returns the position
+        /// that should be displayed by the pointer.
+        /// </summary>
+        protected abstract Vector3 AddPathPoint(Vector3 point);
+
+        /// <summary>
+        /// Finalizes the example once drawing has ended.
+        /// </summary>
+        protected abstract void FinishPath();
         protected abstract Color CurveColor { get; }
         private bool m_IsWaitingForFirstTriggerRelease;
         private bool m_IsDrawing;
@@ -23,12 +54,6 @@ namespace TiltBrush
         /// </summary>
         protected abstract bool UseStraightEdge { get; }
 
-        /// <summary>
-        /// Contains the recorded positions and rotations of the path.
-        /// </summary>
-        public IReadOnlyList<(Vector3 Position, Quaternion Rotation)>
-            PathPoints => m_PathPoints;
-
         private static bool s_HasSavedPointerColor;
         /// <summary>
         /// Enables or disables the path tool.
@@ -37,16 +62,23 @@ namespace TiltBrush
         {
             PointerManager pointerManager = PointerManager.m_Instance;
 
-            if (!isEnabled && pointerManager != null)
+            if (!isEnabled)
             {
-                SetDrawingActive(false);
-                pointerManager.StraightEdgeModeEnabled = false;
+                // Preserve the completed curve when switching tools.
+                FinishStrokeIfNeeded();
+
+                if (pointerManager != null)
+                {
+                    SetDrawingActive(false);
+                    pointerManager.StraightEdgeModeEnabled = false;
+                }
             }
 
             base.EnableTool(isEnabled);
 
             m_IsDrawing = false;
             m_IsWaitingForFirstTriggerRelease = isEnabled;
+            m_LastProcessedFrame = -1;
 
             if (pointerManager == null)
             {
@@ -58,7 +90,6 @@ namespace TiltBrush
                 SetPointerColor(pointerManager, CurveColor);
                 pointerManager.StraightEdgeModeEnabled = UseStraightEdge;
             }
-
         }
 
         /// <summary>
@@ -80,11 +111,13 @@ namespace TiltBrush
 
             if (!m_brushTrigger)
             {
-                m_IsDrawing = false;
+                // Finalize the curve once when the trigger is released.
+                FinishStrokeIfNeeded();
 
                 if (!PointerManager.m_Instance.IsMainPointerCreatingStroke())
                 {
-                    m_MarkovPenSketchMemoryScript.EndMarkovStrokeCapture();
+                    m_MarkovPenSketchMemoryScript
+                        .EndMarkovStrokeCapture();
                 }
             }
 
@@ -96,6 +129,25 @@ namespace TiltBrush
             {
                 UpdateFreeDrawing();
             }
+        }
+
+        /// <summary>
+        /// Returns the processed pointer position during freehand
+        /// drawing while preserving the original controller rotation.
+        /// </summary>
+        protected override (Vector3, Quaternion) GetPointerPosition()
+        {
+            var (position, rotation) = base.GetPointerPosition();
+
+            // Panel drawing is processed separately in UpdatePanelDrawing.
+            if (MarkovPenDrawingPanel.IsOpen || !CanDraw())
+            {
+                return (position, rotation);
+            }
+
+            Vector3 processedPoint = ProcessPathPoint(position, false);
+
+            return (processedPoint, rotation);
         }
 
         /// <summary>
@@ -143,19 +195,19 @@ namespace TiltBrush
 
             if (shouldDraw)
             {
-                // Apply the tool-specific filter to the raw panel coordinates.
-                // The base path remains unchanged, while the style curve
-                // uses Elasticurve smoothing.
-                Vector2 filteredPoint = FilterPanelPoint(panelPoint);
+                // Store panel coordinates independently of the panel's
+                // position and rotation in the Unity scene.
+                Vector3 localPoint = new Vector3(
+                    panelPoint.x,
+                    panelPoint.y,
+                    0f);
 
-                // Convert the difference between the filtered and original
-                // panel positions into a world-space offset.
-                // This preserves the original hit depth on the drawing panel.
+                Vector3 processedPoint = ProcessPathPoint(localPoint, true);
+
+                // Apply the smoothing offset to the visible pointer while
+                // preserving its original distance from the panel.
                 drawingWorldPoint += drawingPanel.transform.rotation *
-                    (Vector3)(filteredPoint - panelPoint);
-
-                // Record the same filtered position that the brush displays.
-                panelPoint = filteredPoint;
+                    (processedPoint - localPoint);
             }
 
             pointerManager.SetPointerTransform(
@@ -173,30 +225,7 @@ namespace TiltBrush
 
             pointerManager.StraightEdgeModeEnabled = UseStraightEdge;
 
-            if (shouldDraw)
-            {
-                BeginStrokeIfNeeded();
-
-                Vector3 localPoint = new Vector3(
-                    panelPoint.x,
-                    panelPoint.y,
-                    0.0f);
-
-                m_PathPoints.Add(
-                    (localPoint, Quaternion.identity));
-            }
-
             SetDrawingActive(shouldDraw);
-        }
-
-        /// <summary>
-        /// Filters the drawing position in panel coordinates.
-        /// By default, the original point is returned unchanged.
-        /// Subclasses can override this method to apply smoothing.
-        /// </summary>
-        protected virtual Vector2 FilterPanelPoint(Vector2 point)
-        {
-            return point;
         }
 
         /// <summary>
@@ -212,12 +241,12 @@ namespace TiltBrush
                 return;
             }
 
-            BeginStrokeIfNeeded();
-
             PointerManager.m_Instance.StraightEdgeModeEnabled =
                 UseStraightEdge;
 
-            m_PathPoints.Add(GetPointerPosition());
+            // GetPointerPosition processes the point and updates
+            // the current example if necessary.
+            GetPointerPosition();
 
             SetDrawingActive(true);
         }
@@ -225,8 +254,15 @@ namespace TiltBrush
         /// <summary>
         /// Clears the previous path when a new stroke begins.
         /// </summary>
-        private void BeginStrokeIfNeeded()
+        private void BeginStrokeIfNeeded(bool onPanel)
         {
+            // Panel coordinates and world coordinates must never
+            // be mixed within the same curve.
+            if (m_IsDrawing && m_IsPanelStroke != onPanel)
+            {
+                FinishStrokeIfNeeded();
+            }
+
             if (m_IsDrawing)
             {
                 return;
@@ -236,9 +272,45 @@ namespace TiltBrush
             m_MarkovPenSketchMemoryScript.DeleteCapturedStrokes();
             m_MarkovPenSketchMemoryScript.BeginMarkovStrokeCapture();
 
-            m_PathPoints.Clear();
+            // Start a new example without modifying the old curve.
+            BeginPath();
 
+            m_IsPanelStroke = onPanel;
+            m_LastProcessedFrame = -1;
             m_IsDrawing = true;
+        }
+
+        /// <summary>
+        /// Finalizes the current example exactly once.
+        /// </summary>
+        private void FinishStrokeIfNeeded()
+        {
+            if (!m_IsDrawing)
+            {
+                return;
+            }
+
+            FinishPath();
+
+            m_IsDrawing = false;
+            m_LastProcessedFrame = -1;
+        }
+
+        /// <summary>
+        /// Processes a drawing position once per frame.
+        /// Both 2D and 3D drawing use the same path handling.
+        /// </summary>
+        private Vector3 ProcessPathPoint(Vector3 point, bool onPanel)
+        {
+            BeginStrokeIfNeeded(onPanel);
+
+            if (m_LastProcessedFrame != Time.frameCount)
+            {
+                m_LastProcessedPoint = AddPathPoint(point);
+                m_LastProcessedFrame = Time.frameCount;
+            }
+
+            return m_LastProcessedPoint;
         }
 
         /// <summary>
@@ -288,26 +360,6 @@ namespace TiltBrush
                 !multiplayerManager.IsViewOnly);
         }
 
-        /// <summary>
-        /// Clears all recorded points of this path.
-        /// </summary>
-        public void ClearPathPoints()
-        {
-            m_PathPoints.Clear();
-        }
-        /// @brief Copy the active point lists into the backup point lists
-        private static void CopyPoints(List<(Vector3 Position, Quaternion Rotation)> source, List<(Vector3 Position, Quaternion Rotation)> destination)
-        {
-            destination.Clear();
-            destination.AddRange(source);
-        }
-        /// <summary>
-        /// Determines whether the path has been drawn and completed.
-        /// </summary>
-        public bool IsPathFinished =>
-            !m_IsDrawing &&
-            m_PathPoints.Count >= 2;
-
         protected static Color ParseHexColor(string hexColorString)
         {
             return ColorUtility.TryParseHtmlString(hexColorString, out Color parsedColor)
@@ -327,6 +379,8 @@ namespace TiltBrush
         /// </summary>
         public void FinishStrokeCapture()
         {
+            FinishStrokeIfNeeded();
+
             m_MarkovPenSketchMemoryScript.EndMarkovStrokeCapture();
         }
 
