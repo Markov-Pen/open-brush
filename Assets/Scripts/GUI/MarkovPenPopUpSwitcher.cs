@@ -47,7 +47,7 @@ namespace TiltBrush
             // the destruction of the current popup.
             panel.StartCoroutine(
                 SwitchCoroutine(
-                    panel, currentPopup, command, position));
+                    panel, command, position));
 
             currentPopup.RequestClose(true);
         }
@@ -58,9 +58,6 @@ namespace TiltBrush
         /// </summary>
         /// <param name="panel">
         /// The panel managing the popups.
-        /// </param>
-        /// <param name="previousPopup">
-        /// The popup being closed.
         /// </param>
         /// <param name="command">
         /// The command identifying the next popup.
@@ -73,13 +70,12 @@ namespace TiltBrush
         /// </returns>
         private static IEnumerator SwitchCoroutine(
             BasePanel panel,
-            PopUpWindow previousPopup,
             SketchControlsScript.GlobalCommands command,
             Vector3 position)
         {
             // Wait until the old popup is no longer active.
             while (panel != null &&
-                panel.PanelPopUp == previousPopup)
+                panel.PanelPopUp != null)
             {
                 yield return null;
             }

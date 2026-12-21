@@ -34,14 +34,7 @@ namespace TiltBrush
         /// </summary>
         private Tuple<Vector3, Quaternion> m_LastPointer = new(Vector3.zero, Quaternion.identity);
 
-        /// <summary>
-        /// Specify whether to apply random synthesis or exact reproduction 
-        /// </summary>
-        /// <param name="randomize">
-        /// true for random synthesis, false for exact reproduction
-        /// </param>
-        public void Randomize(bool randomize) => m_MarkovPen.Randomize = randomize;
-
+        public static MarkovPen Instance => m_MarkovPen;
         /// <summary>
         /// Activate or deactivate the Markov Pen tool
         /// </summary>

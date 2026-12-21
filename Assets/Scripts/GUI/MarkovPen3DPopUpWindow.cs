@@ -13,13 +13,10 @@
 // limitations under the License.
 
 
-using UnityEngine;
-
-
 namespace TiltBrush
 {
     /// <summary>
-    /// Manages the 2D Markov Pen popup and drawing panel.
+    /// Manages the 3D Markov Pen popup and drawing panel.
     /// </summary>
     public class MarkovPen3DPopUpWindow : MarkovPenPopUpWindow
     {
