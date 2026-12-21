@@ -84,7 +84,9 @@ namespace TiltBrush
             /// </summary>
             /// 
             /// <param name="index">
-            /// The index of the association to retrieve</param>
+            /// The index of the association to retrieve
+            /// </param>
+            /// 
             /// <returns>
             /// A Vector3 representing the association (x = arc length position, y = offset along normal, z= offset along binormal)
             /// </returns>
@@ -175,7 +177,7 @@ namespace TiltBrush
             /// <summary>
             /// Define the threshold below which the mapping is considered repetitive
             /// </summary>
-            private readonly float m_RepetitivityThreshold = 0.1f;
+            private readonly float m_RepetitivityThreshold = 0.05f;
 
             /// @brief Offsets between each projection point on the base path
             /// and its predecessor
@@ -402,7 +404,80 @@ namespace TiltBrush
             /// 
             private void CheckForRepetitivity()
             {
-                IsRepetitive = Math.Min(MatchBeginningAndEnd(m_BasePath), MatchBeginningAndEnd(m_StyleCurve)) < m_RepetitivityThreshold;
+                // Avoid endless or very tight synthesis loop
+                if (Math.Abs(m_Mapping[^1].x - m_Mapping[0].x) < 5 * SamplingInterval)
+                {
+                    IsRepetitive = false;
+                    Debug.Log("Mapping is set to be non-repetitive in order to avoid an endless or very tight synthesis loop");
+                    return;
+                }
+
+                float threshold = 5 * SamplingInterval;
+                //IsRepetitive = Math.Min(MatchBeginningAndEnd(m_BasePath), MatchBeginningAndEnd(m_StyleCurve)) < threshold;
+
+                Vector3[] beginning =
+                {
+                    m_Mapping[2],
+                    m_Mapping[1],
+                    m_Mapping[0],
+                    m_Mapping[1],
+                    m_Mapping[2],
+                };
+
+                // Make arc length positions relative
+                beginning[0].x = m_Mapping[0].x - m_Mapping[2].x;
+                beginning[1].x = m_Mapping[0].x - m_Mapping[1].x;
+                beginning[2].x = 0;
+                beginning[3].x -= m_Mapping[0].x;
+                beginning[4].x -= m_Mapping[0].x;
+
+
+                Vector3[] ending =
+                {
+                    m_Mapping[^3],
+                    m_Mapping[^2],
+                    m_Mapping[^1],
+                    m_Mapping[^2],
+                    m_Mapping[^3],
+                };
+
+                ending[0].x -= m_Mapping[^1].x;
+                ending[1].x -= m_Mapping[^1].x;
+                ending[2].x = 0;
+                ending[3].x = m_Mapping[^1].x - m_Mapping[^2].x;
+                ending[4].x = m_Mapping[^1].x - m_Mapping[^3].x;
+
+                // Compute mean distance
+                float distance = 0;
+                for (int i = 0; i < beginning.Length; ++i)
+                {
+                    distance += Vector3.Distance(beginning[i], ending[i]);
+                }
+                distance /= beginning.Length;
+
+                IsRepetitive = distance < threshold;
+
+                if (IsRepetitive) return;
+
+                beginning[0].y = m_Mapping[0].y + (m_Mapping[0].y - m_Mapping[2].y);
+                beginning[0].z = m_Mapping[0].z + (m_Mapping[0].z - m_Mapping[2].z);
+                beginning[1].y = m_Mapping[0].y + (m_Mapping[0].y - m_Mapping[1].y);
+                beginning[1].z = m_Mapping[0].z + (m_Mapping[0].z - m_Mapping[1].z);
+
+                ending[3].y = m_Mapping[^1].y + (m_Mapping[^1].y - m_Mapping[^2].y);
+                ending[3].z = m_Mapping[^1].z + (m_Mapping[^1].z - m_Mapping[^2].z);
+                ending[4].y = m_Mapping[^1].y + (m_Mapping[^1].y - m_Mapping[^3].y);
+                ending[4].z = m_Mapping[^1].z + (m_Mapping[^1].z - m_Mapping[^3].z);
+
+                // Compute mean distance
+                distance = 0;
+                for (int i = 0; i < beginning.Length; ++i)
+                {
+                    distance += Vector3.Distance(beginning[i], ending[i]);
+                }
+                distance /= beginning.Length;
+
+                IsRepetitive = distance < threshold;
             }
 
             /// <summary>
@@ -436,17 +511,18 @@ namespace TiltBrush
                     Inflate(m_Mapping[^3]).Item2,
                     Inflate(m_Mapping[^2]).Item2,
                     Inflate(m_Mapping[^1]).Item2,
-                    mirrorPointAtPlane(Inflate(m_Mapping[^2]).Item2, curve.PositionAt(curve.ArcLength()), m_BasePath.FirstDerivativeAt(curve.ArcLength()).normalized),
-                    mirrorPointAtPlane(Inflate(m_Mapping[^3]).Item2, curve.PositionAt(curve.ArcLength()), m_BasePath.FirstDerivativeAt(curve.ArcLength()).normalized),
+                    mirrorPointAtPlane(Inflate(m_Mapping[^2]).Item2, curve.PositionAt(curve.ArcLength()), curve.FirstDerivativeAt(curve.ArcLength()).normalized),
+                    mirrorPointAtPlane(Inflate(m_Mapping[^3]).Item2, curve.PositionAt(curve.ArcLength()), curve.FirstDerivativeAt(curve.ArcLength()).normalized),
                 };
 
-                Vector3 offset = ending[2] - beginning[2];
-
+                // Shift end window so both windows' midpoints align
+                Vector3 offset = (m_Mapping[^1].x - m_Mapping[0].x) * m_BasePath.FirstDerivativeAt(0).normalized;
                 for (int i = 0; i < ending.Length; ++i)
                 {
                     ending[i] -= offset;
                 }
 
+                // Compute mean distance
                 float distance = 0;
                 for (int i = 0; i < beginning.Length; ++i)
                 {
@@ -457,12 +533,26 @@ namespace TiltBrush
                 return distance;
             }
 
-            static Vector3 mirrorPointAtPlane(Vector3 toProject, Vector3 pointOnPlane, Vector3 normal)
+            /// <summary>
+            /// Mirror a point at a 3D plane given by a point on and the normal to the plane
+            /// </summary>
+            /// 
+            /// <param name="toMirror">
+            /// The point to mirror
+            /// </param>
+            /// <param name="pointOnPlane">
+            /// A point on the plane
+            /// </param>
+            /// <param name="normal">
+            /// The normal of the plane
+            /// </param>
+            /// <returns></returns>
+            static Vector3 mirrorPointAtPlane(Vector3 toMirror, Vector3 pointOnPlane, Vector3 normal)
             {
-                Vector3 toPoint = toProject - pointOnPlane;
+                Vector3 toPoint = toMirror - pointOnPlane;
                 float offsetFromPlane = Vector3.Dot(toPoint, normal);
                 Vector3 offsetVector = offsetFromPlane * normal;
-                return toProject - 2 * offsetVector;
+                return toMirror - 2 * offsetVector;
             }
 
             /// <summary>
