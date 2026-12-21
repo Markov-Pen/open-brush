@@ -49,36 +49,61 @@ namespace TiltBrush
         private readonly SynthesisEngine m_SynthesisEngine = new();
 
         /// <summary>
-        /// Construct a MarkovPen instance
+        /// Constructs a Markov Pen from a completed example base path
+        /// and a completed style curve.
         /// </summary>
-        /// 
-        /// <remarks>
-        /// Trains a Markov pen from an example style curve and base path.
-        /// </remarks>
-        /// 
-        /// <param name="basePathControlPoints">
-        /// Control points of the base path
+        /// <param name="basePath">
+        /// The finished example base path.
         /// </param>
-        /// <param name="styleCurveControlPoints">
-        /// Control points of the style curve
+        /// <param name="styleCurve">
+        /// The finished and smoothed example style curve.
         /// </param>
-        public MarkovPen(List<Vector3> basePathControlPoints, List<Vector3> styleCurveControlPoints)
+        public MarkovPen(BasePath basePath, Curve styleCurve)
         {
-            BasePath basePath = new BasePath(basePathControlPoints);
-            Debug.Log("MarkovPen: Arclength of example base path: " + basePath.ArcLength());
-            Curve styleCurve = new Curve(styleCurveControlPoints);
-            Debug.Log("MarkovPen: Arclength of example style curve: " + styleCurve.ArcLength());
+            if (basePath == null || !basePath.IsFinished() ||
+                basePath.ArcLength() <= 0f)
+            {
+                throw new ArgumentException(
+                    "A completed base path is required.",
+                    nameof(basePath));
+            }
 
-            ExampleMapping exampleMapping = new ExampleMapping(basePath, styleCurve);
-            Debug.Log("MarkovPen: Sampling interval on style curve: " + exampleMapping.SamplingInterval);
-            Debug.Log("MarkovPen: Maximum offset along normals: " + exampleMapping.GetMaxOffsetAlongNormals());
-            Debug.Log("MarkovPen: Mapping is " + (exampleMapping.IsRepetitive ? "" : "NOT") + " repetitive");
-            Debug.Log("MarkovPen: Mapping size: " + exampleMapping.Size());
+            if (styleCurve == null || !styleCurve.IsFinished() ||
+                styleCurve.ArcLength() <= 0f)
+            {
+                throw new ArgumentException(
+                    "A completed style curve is required.",
+                    nameof(styleCurve));
+            }
 
-            // Initialize the Markov model with the example mapping
+            Debug.Log("MarkovPen: Arclength of example base path: "
+                + basePath.ArcLength());
+
+            Debug.Log("MarkovPen: Arclength of example style curve: "
+                + styleCurve.ArcLength());
+
+            // Reuse the curves created by the example tools directly.
+            ExampleMapping exampleMapping =
+                new ExampleMapping(basePath, styleCurve);
+
+            Debug.Log("MarkovPen: Sampling interval on style curve: "
+                + exampleMapping.SamplingInterval);
+
+            Debug.Log("MarkovPen: Maximum offset along normals: "
+                + exampleMapping.GetMaxOffsetAlongNormals());
+
+            Debug.Log("MarkovPen: Mapping is "
+                + (exampleMapping.IsRepetitive ? "" : "NOT")
+                + " repetitive");
+
+            Debug.Log("MarkovPen: Mapping size: "
+                + exampleMapping.Size());
+
+            // Initialize the Markov model with the example mapping.
             m_Model = new MarkovChain(exampleMapping);
 
-            m_TargetMapping = new TargetMapping(m_Model.Mapping.GetMaxOffsetAlongNormals());
+            m_TargetMapping = new TargetMapping(
+                m_Model.Mapping.GetMaxOffsetAlongNormals());
         }
 
         /// <summary>

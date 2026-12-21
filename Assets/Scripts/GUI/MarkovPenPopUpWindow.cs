@@ -69,8 +69,8 @@ namespace TiltBrush
 
             m_PointerColorBeforeMarkovDrawing = PointerManager.m_Instance.PointerColor;
 
-            m_BasePathToolInstance.ClearPathPoints();
-            m_StyleCurveToolInstance.ClearPathPoints();
+            m_BasePathToolInstance.ClearPath();
+            m_StyleCurveToolInstance.ClearPath();
 
             ActivateTool(m_BasePathTool);
         }
@@ -96,11 +96,6 @@ namespace TiltBrush
 
             sketchSurfacePanel.EnableSpecificTool(toolType);
         }
-
-
-
-
-
 
         /// <summary>
         /// Saves the current Markov Pen drawing and closes
@@ -160,49 +155,49 @@ namespace TiltBrush
                     m_PointerColorBeforeMarkovDrawing;
             }
         }
+        
         /// <summary>
-        /// Completes the current drawing operation and closes
-        /// the Markov Pen drawing panel.
+        /// Closes the drawing panel and optionally creates a new
+        /// Markov Pen from the completed example curves.
         /// </summary>
-        /// <param name="save">
-        /// True to save the current drawing, false to restore
-        /// the previously backed-up control point lists.
-        /// </param>
         private void CompleteDrawing(bool save)
         {
             MarkovPenDrawingPanel drawingPanel =
                 MarkovPenDrawingPanel.Instance;
 
+            // Retain references before closing the drawing panel.
+            MarkovPen.BasePath basePath =
+                m_BasePathToolInstance.BasePath;
+
+            MarkovPen.Curve styleCurve =
+                m_StyleCurveToolInstance.StyleCurve;
 
             drawingPanel.PrepareForClose();
-
-            List<Vector3> baseCurvePoints =
-                m_BasePathToolInstance.BasePathPoints
-                    .Select(item => item.Position)
-                    .ToList();
-
-            List<Vector3> styleCurvePoints =
-                m_StyleCurveToolInstance.StyleCurvePoints
-                    .Select(item => item.Position)
-                    .ToList();
 
             PanelManager.m_Instance.HidePanel(drawingPanel.Type);
             RequestClose(true);
 
-
+            if (basePath == null || styleCurve == null)
+            {
+                return;
+            }
 
             if (save)
             {
+                // Pass the finished curves directly without converting
+                // them into intermediate lists of positions.
                 MarkovPenTool.CreateMarkovPen(
-                    baseCurvePoints,
-                    styleCurvePoints);
+                    basePath,
+                    styleCurve);
             }
+
             SketchSurfacePanel.m_Instance?.EnableSpecificTool(
                 BaseTool.ToolType.MarkovPenTool);
         }
 
         /// <summary>
-        /// Checks whether both Markov pen paths are completed.
+        /// Checks whether both example tools have produced
+        /// valid and completed curves.
         /// </summary>
         private bool IsDrawingFinished()
         {

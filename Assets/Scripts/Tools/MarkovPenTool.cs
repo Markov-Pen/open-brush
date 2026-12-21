@@ -127,15 +127,18 @@ namespace TiltBrush
         }
 
         /// <summary>
-        /// Create a new Markov pen
+        /// Creates a new Markov Pen using the completed curves
+        /// provided by the example tools.
         /// </summary>
         /// <param name="basePath">
-        /// Control Points of the example base path
+        /// The finished example base path.
         /// </param>
         /// <param name="styleCurve">
-        /// Control points of the example style curve
+        /// The finished example style curve.
         /// </param>
-        public static void CreateMarkovPen(List<Vector3> basePath, List<Vector3> styleCurve)
+        public static void CreateMarkovPen(
+            MarkovPen.BasePath basePath,
+            MarkovPen.Curve styleCurve)
         {
             m_MarkovPen = new MarkovPen(basePath, styleCurve);
         }

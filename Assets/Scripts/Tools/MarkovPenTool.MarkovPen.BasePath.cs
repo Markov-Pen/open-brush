@@ -74,24 +74,29 @@ namespace TiltBrush
                 HalfWidth = halfWidth;
             }
 
-            /// <summary> 
-            /// Construct a BasePath instance from a list of control points
+            /// <summary>
+            /// Creates a straight example base path from its endpoints.
             /// </summary>
-            ///
-            /// <remarks>
-            /// Creates a fully initialized example base path.
-            /// </remarks>
-            ///
-            /// <param name="controlPoints">
-            /// 3D Points forming the base path in OpenBrush
-            /// </param>
-            public BasePath(List<Vector3> controlPoints)
+            public BasePath(Vector3 startPoint, Vector3 endPoint)
             {
-                Vector3 upVector = Orthogonal(controlPoints.Last() - controlPoints.First()).normalized;
+                // Calculate an up vector perpendicular to the base path.
+                Vector3 upVector =
+                    Orthogonal(endPoint - startPoint).normalized;
 
-                AddControlPoint(controlPoints.First(), upVector);
-                AddControlPoint(controlPoints.Last(), upVector);
+                AddControlPoint(startPoint, upVector);
+                AddControlPoint(endPoint, upVector);
+
+                // Calculate the remaining arc lengths, tangents and normals.
                 Finish();
+            }
+
+            /// <summary>
+            /// Creates a straight base path using the first and last
+            /// control points of an existing point list.
+            /// </summary>
+            public BasePath(List<Vector3> controlPoints)
+                : this(controlPoints.First(), controlPoints.Last())
+            {
             }
 
             /// <summary>
