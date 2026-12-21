@@ -16,7 +16,7 @@ namespace TiltBrush
         /// Controls how closely the smoothed curve follows
         /// the incoming drawing positions.
         /// </summary>
-        private const float k_StyleResponsiveness = 0.5f;
+        private const float k_StyleResponsiveness = 0.6f;
 
         /// <summary>
         /// Disables straight-edge drawing to allow freehand strokes.
