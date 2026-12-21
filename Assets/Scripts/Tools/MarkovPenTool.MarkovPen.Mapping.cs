@@ -14,6 +14,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -174,10 +175,12 @@ namespace TiltBrush
             /// </remarks>
             public bool IsRepetitive { get; private set; }
 
+            public bool Is2D { get; private set; }
+
             /// <summary>
             /// Define the threshold below which the mapping is considered repetitive
             /// </summary>
-            private readonly float m_RepetitivityThreshold = 0.05f;
+            private readonly float m_RepetitivityThreshold = 0.1f;
 
             /// @brief Offsets between each projection point on the base path
             /// and its predecessor
@@ -216,8 +219,15 @@ namespace TiltBrush
                 // Compute mapping
                 ComputeMapping(samples, projections);
 
+                Is2D= true;
+                foreach(Vector3 association in m_Mapping)
+                {
+                    Is2D &= association.z == 0;
+                }
+
                 // Compute maximum offset
                 float maxOffsetAlongNormals = ComputeMaxOffsetInNormalDirection();
+
                 basePath.Smooth(maxOffsetAlongNormals);
 
                 // Check whether the mapping is repetitive
@@ -412,7 +422,7 @@ namespace TiltBrush
                     return;
                 }
 
-                float threshold = 5 * SamplingInterval;
+                float threshold = (Is2D? 5 : 10) * SamplingInterval;
                 //IsRepetitive = Math.Min(MatchBeginningAndEnd(m_BasePath), MatchBeginningAndEnd(m_StyleCurve)) < threshold;
 
                 Vector3[] beginning =
