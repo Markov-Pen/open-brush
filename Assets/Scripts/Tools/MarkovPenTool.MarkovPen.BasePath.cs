@@ -418,7 +418,7 @@ namespace TiltBrush
                 double d1 = Shoot(point, l1);
                 double d2 = Shoot(point, l2);
 
-                if ((d1 < 0.0 && d2 < 0.0) ||  (d1 > 0.0 && d2 > 0.0))
+                if ((d1 < 0.0 && d2 < 0.0) || (d1 > 0.0 && d2 > 0.0))
                 {
                     return;
                 }

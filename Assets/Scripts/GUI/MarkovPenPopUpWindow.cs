@@ -26,8 +26,6 @@ namespace TiltBrush
     {
 
         [Header("Drawing Tools")]
-        [SerializeField] private RadioButton m_BasePathButton;
-        [SerializeField] private RadioButton m_StyleCurveButton;
         [SerializeField] private BaseTool.ToolType m_BasePathTool;
         [SerializeField] private BaseTool.ToolType m_StyleCurveTool;
 
@@ -68,8 +66,7 @@ namespace TiltBrush
             }
 
 
-            m_BasePathButton.IsToggledOn = true;
-            m_StyleCurveButton.IsToggledOn = false;
+
             m_PointerColorBeforeMarkovDrawing = PointerManager.m_Instance.PointerColor;
 
             m_BasePathToolInstance.ClearPath();
@@ -79,24 +76,6 @@ namespace TiltBrush
         }
 
 
-
-
-
-        /// <summary>
-        /// Activates the Markov pen base path tool.
-        /// </summary>
-        public void BasePathButton()
-        {
-            ActivateTool(m_BasePathTool);
-        }
-
-        /// <summary>
-        /// Activates the Markov pen style curve tool.
-        /// </summary>
-        public void StyleCurveButton()
-        {
-            ActivateTool(m_StyleCurveTool);
-        }
 
         /// <summary>
         /// Activates the specified Markov pen path tool.
@@ -229,10 +208,6 @@ namespace TiltBrush
             bool styleCurveFinished =
                 m_StyleCurveToolInstance != null &&
                 m_StyleCurveToolInstance.IsPathFinished;
-
-            Debug.Log(
-                $"BasePath finished: {basePathFinished}, " +
-                $"StyleCurve finished: {styleCurveFinished}");
 
             if (!basePathFinished && !styleCurveFinished)
             {

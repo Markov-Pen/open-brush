@@ -3820,6 +3820,10 @@ MonoBehaviour:
     m_Localized: Draw Style Curve
     m_Metadata:
       m_Items: []
+  - m_Id: 576943673930149888
+    m_Localized: ON/OFF Randomizer
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -32,13 +32,13 @@ namespace TiltBrush
     public partial class MarkovPen
     {
         ///<summary>
-        /// Specifies whether to use random synthesis or exact reproduction
+        /// Flag that states whether to apply random synthesis or exact reproduction
         /// </summary>
-        public bool Randomize = true;// {get; private set;}
+        public static bool Randomize { get; set; } = true;
         ///<summary>
         /// The Markov model used for random synthesis
         /// </summary>
-        private MarkovModel m_Model= null;
+        private MarkovModel m_Model = null;
         /// <summary>
         /// The target mapping used for synthesis
         /// </summary>

@@ -3651,6 +3651,10 @@ MonoBehaviour:
     m_Key: MARKOV_PEN_DRAW_STYLE_CURVE
     m_Metadata:
       m_Items: []
+  - m_Id: 576943673930149888
+    m_Key: MARKOV_PEN_RANDOMIZER
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

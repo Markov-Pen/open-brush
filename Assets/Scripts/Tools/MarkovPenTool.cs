@@ -34,6 +34,7 @@ namespace TiltBrush
         /// </summary>
         private Tuple<Vector3, Quaternion> m_LastPointer = new(Vector3.zero, Quaternion.identity);
 
+        public static MarkovPen Instance => m_MarkovPen;
         /// <summary>
         /// Activate or deactivate the Markov Pen tool
         /// </summary>
