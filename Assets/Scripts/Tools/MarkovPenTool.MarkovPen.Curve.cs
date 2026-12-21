@@ -47,6 +47,11 @@ namespace TiltBrush
             /// Call AddControlPoint at least once before reading this property.
             /// </summary>
             public Vector3 LatestControlPoint => m_ControlPoints[^1];
+            
+            /// <summary>
+            /// Gets the first control point of the curve.
+            /// </summary>
+            public Vector3 StartPoint => m_ControlPoints[0];
 
             /// <summary>
             /// The previous input cached for Elasticurve smoothing 
@@ -549,6 +554,28 @@ namespace TiltBrush
                 m_ArcLengthPositions.Add(
                     m_ArcLengthPositions.Last() +
                     ComputeArcLength(m_ControlPoints.Count - 2));
+            }
+
+            /// <summary>
+            /// Reverse the direction of a finished curve
+            /// </summary>
+            ///
+            /// <remarks>
+            /// Reverses the knots and recomputes the arc length positions.
+            /// </remarks>
+            public virtual void Reverse()
+            {
+                if (!IsFinished())
+                    return;
+                m_ControlPoints.Reverse();
+
+                m_ArcLengthPositions.Clear();
+                m_ArcLengthPositions.Add(0f);
+                for (int i = 0; i < m_ControlPoints.Count - 1; i++)
+                {
+                    m_ArcLengthPositions.Add(
+                        m_ArcLengthPositions.Last() + ComputeArcLength(i));
+                }
             }
 
             /// <summary>

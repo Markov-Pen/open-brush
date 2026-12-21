@@ -82,7 +82,11 @@ namespace TiltBrush
             Debug.Log("MarkovPen: Arclength of example style curve: "
                 + styleCurve.ArcLength());
 
-            // Reuse the curves created by the example tools directly.
+            // Reuse the curves created by the example tools directly unless the curve needs to be reversed.
+            if (IsReversed(basePath, styleCurve))
+            {
+                basePath = new BasePath(basePath.LatestControlPoint, basePath.StartPoint);
+            }
             ExampleMapping exampleMapping =
                 new ExampleMapping(basePath, styleCurve);
 
@@ -104,6 +108,25 @@ namespace TiltBrush
 
             m_TargetMapping = new TargetMapping(
                 m_Model.Mapping.GetMaxOffsetAlongNormals());
+        }
+        /// <summary>
+        /// Check whether base path and style curve were drawn in opposite directions by
+        /// comparing the distance between the base path and each end point of the style curve
+        /// </summary>
+        /// 
+        /// <param name="basePath"></param>
+        /// <param name="styleCurve"></param>
+        /// 
+        /// <returns>
+        /// false if the distance between both start points is shorter than that of the 
+        /// base's start point with the curve's end point
+        /// </returns>
+        private static bool IsReversed(BasePath basePath, Curve styleCurve)
+        {
+            float distToStart = Vector3.Distance(basePath.StartPoint, styleCurve.StartPoint);
+            float distToEnd   = Vector3.Distance(basePath.StartPoint, styleCurve.LatestControlPoint);
+
+            return distToEnd < distToStart;
         }
 
         /// <summary>
