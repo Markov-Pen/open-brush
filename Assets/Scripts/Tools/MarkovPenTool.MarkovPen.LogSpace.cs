@@ -1,10 +1,10 @@
-using System.Numerics;
+using System;
 
 /// <summary>
 /// A class that represents a number in log space and provides
 /// methods for performing arithmetic operations on numbers in log space
 /// </summary>
-public class LogSpace<T> where T : IFloatingPointIeee754<T>
+public class LogSpace
 {
     /// <summary>
     /// Construct a LogSpace object from a floating-point 
@@ -12,41 +12,41 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// </summary>
     /// <param name="number">The floating-point number to be converted to log space
     /// </param>
-    public LogSpace(T number)
+    public LogSpace(float number)
     {
         // Assert that the number is not NaN  operator overloading
-        if (T.IsNaN(number))
+        if (float.IsNaN(number))
         {
             throw new ArgumentException("Argument is not a number");
         }
 
         // Assert that the number is not negative
-        if (number < T.Zero)
+        if (number < 0.0)
         {
             throw new ArgumentException("Cannot take the logarithm of a negative number");
         }
 
         // Convert number to log space
-        if (number == T.Zero)
+        if (number == 0.0)
         {
-            Value = T.NegativeInfinity;
+            Value = float.NegativeInfinity;
         }
         else
         {
-            Value = T.Log(number);
+            Value = (float)Math.Log(number);
         }
     }
 
     /// <summary>
     /// Gets the Value in LogSpace
     /// </summary>
-    public T Value { get; private set; }
+    public float Value { get; private set; }
 
     /// <summary>
     /// Construct a LogSpace object from another LogSpace object and assign it to a LogSpace variable
     /// </summary>
     /// <param name="other">The LogSpace object to be assigned to this</param>   
-    public LogSpace(LogSpace<T> other)
+    public LogSpace(LogSpace other)
     {
         this.Value = other.Value;
     }
@@ -60,12 +60,12 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// <returns>
     /// A LogSpace object containing the sum of the two numbers in log space
     /// </returns>
-    public static LogSpace<T> operator +(LogSpace<T> number, LogSpace<T> other)
+    public static LogSpace operator +(LogSpace number, LogSpace other)
     {
-        LogSpace<T> result = new LogSpace<T>(T.Zero);
-        if (number.Value == T.NegativeInfinity || other.Value == T.NegativeInfinity)
+        LogSpace result = new LogSpace(0.0f);
+        if (number.Value == float.NegativeInfinity || other.Value == float.NegativeInfinity)
         {
-            if (number.Value == T.NegativeInfinity)
+            if (number.Value == float.NegativeInfinity)
             {
                 result.Value = other.Value;
             }
@@ -78,11 +78,11 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
         {
             if (number.Value > other.Value)
             {
-                result.Value = number.Value + T.LogP1(T.Exp(other.Value - number.Value));
+                result.Value = number.Value + (float)Math.Log(1.0 + Math.Exp(other.Value - number.Value));
             }
             else
             {
-                result.Value = other.Value + T.LogP1(T.Exp(number.Value - other.Value));
+                result.Value = other.Value + (float)Math.Log(1.0 + Math.Exp(number.Value - other.Value));
             }
         }
 
@@ -95,26 +95,26 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// <param name="other">The LogSpace object representing the number that is 
     /// to be subtracted from the number represented by this object</param>
     /// <returns>A LogSpace object containing the difference of the two numbers in log space</returns>
-    public static LogSpace<T> operator -(LogSpace<T> number, LogSpace<T> other)
+    public static LogSpace operator -(LogSpace number, LogSpace other)
     {
-        LogSpace<T> result = new LogSpace<T>(T.Zero);
-        if (number.Value == T.NegativeInfinity && other.Value == T.NegativeInfinity)
+        LogSpace result = new LogSpace(0.0f);
+        if (number.Value == float.NegativeInfinity && other.Value == float.NegativeInfinity)
         {
             return result;
         }
 
-        if (number.Value == T.NegativeInfinity || other.Value > number.Value)
+        if (number.Value == float.NegativeInfinity || other.Value > number.Value)
         {
             throw new ArgumentException("Cannot subtract a larger from a smaller number in log space");
         }
 
-        if (other.Value == T.NegativeInfinity)
+        if (other.Value == float.NegativeInfinity)
         {
             result.Value = number.Value;
         }
         else
         {
-            result.Value = number.Value + T.LogP1(-T.Exp(other.Value - number.Value));
+            result.Value = number.Value + (float)Math.Log(1.0 + Math.Exp(other.Value - number.Value));
         }
 
         return result;
@@ -129,11 +129,11 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// <returns>
     /// A LogSpace object containing the product of the two numbers in log space
     /// </returns>
-    public static LogSpace<T> operator *(LogSpace<T> number, LogSpace<T> other)
+    public static LogSpace operator *(LogSpace number, LogSpace other)
     {
-        LogSpace<T> result = new LogSpace<T>(T.Zero);
+        LogSpace result = new LogSpace(0.0f);
 
-        if (number.Value != T.NegativeInfinity && other.Value != T.NegativeInfinity)
+        if (number.Value != float.NegativeInfinity && other.Value != float.NegativeInfinity)
         {
             result.Value = number.Value + other.Value;
         }
@@ -149,15 +149,15 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// <returns>A LogSpace object containing the quotient of the two numbers
     /// in log space
     /// </returns>
-    public static LogSpace<T> operator /(LogSpace<T> number, LogSpace<T> other)
+    public static LogSpace operator /(LogSpace number, LogSpace other)
     {
         // Assert that the divisor is not zero
-        if (other.Value == T.NegativeInfinity)
+        if (other.Value == float.NegativeInfinity)
         {
             throw new DivideByZeroException("Cannot divide by zero in log space");
         }
 
-        LogSpace<T> result = new LogSpace<T>(T.Zero);
+        LogSpace result = new LogSpace(0.0f);
         result.Value = number.Value - other.Value;
 
         return result;
@@ -170,7 +170,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is less than that represented
     /// by the other object, else false</returns>
-    public static bool operator <(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator <(LogSpace number, LogSpace other)
     {
         return number.Value < other.Value;
     }
@@ -182,7 +182,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is greater than that represented
     /// by the other object, else false</returns>
-    public static bool operator >(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator >(LogSpace number, LogSpace other)
     {
         return number.Value > other.Value;
     }
@@ -194,7 +194,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is less than or equal to that represented
     /// by the other object, else false</returns>
-    public static bool operator <=(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator <=(LogSpace number, LogSpace other)
     {
         return number.Value <= other.Value;
     }
@@ -206,7 +206,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is greater than or equal to that represented
     /// by the other object, else false</returns>
-    public static bool operator >=(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator >=(LogSpace number, LogSpace other)
     {
         return number.Value >= other.Value;
     }
@@ -218,7 +218,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is equal to that represented
     /// by the other object, else false</returns>
-    public static bool operator ==(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator ==(LogSpace number, LogSpace other)
     {
         return number.Value == other.Value;
     }
@@ -230,7 +230,7 @@ public class LogSpace<T> where T : IFloatingPointIeee754<T>
     /// to the one represented by this object</param> 
     /// <returns>True if the number represented by this object is not equal to that represented
     /// by the other object, else false</returns>
-    public static bool operator !=(LogSpace<T> number, LogSpace<T> other)
+    public static bool operator !=(LogSpace number, LogSpace other)
     {
         return number.Value != other.Value;
     }
